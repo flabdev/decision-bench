@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type { Server } from "bun";
 import { bookingAgentsFor, bookingProfile } from "../../src/booking/agents";
-import { type BookingHarness, BookingMatch } from "../../src/booking/simulation";
+import { type BookingHarness, BookingMatch, INSTRUCTIONS } from "../../src/booking/simulation";
 import { SiteCopy } from "../../src/booking/site";
 import { makeTask } from "../../src/booking/tasks";
 import { type BookingConfig, DEFAULT_BOOKING_CONFIG } from "../../src/booking/types";
+import { systemText, userText } from "../adapters/shared";
 import { cinemaRoutes } from "../cinema/routes";
 import { BrowserHarness, compactPage } from "./browser";
 
@@ -174,6 +175,54 @@ describe("browser", () => {
       await h.close();
     }
   }, 90_000);
+
+  test("bk-oracle browser prompts for seeds 1 and 2 stay under 9,000 characters", async () => {
+    const h = await BrowserHarness.launch(base, ["m1"]);
+    let longest = { size: 0, prompt: "", seed: 0, task: 0, turn: 0 };
+    try {
+      for (const seed of [1, 2]) {
+        const cfg = configFor(["bk-oracle"], { seed, tasks: 12, mode: "frozen", revealMs: 0 });
+        let turnNumber = 0;
+        const recorder: BookingHarness = {
+          open: (id, site) => h.open(id, site),
+          perceive: async (id, site) => {
+            const view = await h.perceive(id, site);
+            turnNumber++;
+            const turn = {
+              id: `browser-${seed}-${turnNumber}`,
+              instructions: INSTRUCTIONS,
+              observation: [{ type: "text" as const, text: view.text }],
+              action: { kind: "choice" as const, options: view.options.map((option, index) => ({ id: String(index + 1), text: option.text })) },
+              deadlineMs: 30_000,
+              requestedAt: 0,
+              detail: {},
+            };
+            // This is the exact system + user prompt sent by the chat adapters.
+            const prompt = `${systemText(turn)}\n\n${userText(turn)}`;
+            if (prompt.length > longest.size) longest = { size: prompt.length, prompt, seed, task: site.task.index, turn: turnNumber };
+            return view;
+          },
+          act: (id, site, key, text) => h.act(id, site, key, text),
+        };
+        const match = new BookingMatch(cfg, bookingAgentsFor(cfg), recorder);
+        match.start();
+        const until = Date.now() + 120_000;
+        while (!match.finished && Date.now() < until) {
+          match.step(20);
+          await Bun.sleep(5);
+        }
+        expect(match.finished).toBe(true);
+        expect(match.agents[0].results).toHaveLength(12);
+      }
+    } finally {
+      await h.close();
+    }
+    console.log(`Longest browser prompt: ${longest.size} characters (seed ${longest.seed}, task ${longest.task}, turn ${longest.turn})`);
+    expect(
+      longest.size,
+      `Longest prompt (${longest.size} chars, seed ${longest.seed}, task ${longest.task}, turn ${longest.turn}):\n${longest.prompt}`,
+    ).toBeLessThan(9_000);
+  }, 180_000);
 
   test("same seed, same site through the browser", async () => {
     const cfg = configFor(["bk-oracle"], { seed: 3, tasks: 3, revealMs: 0 });

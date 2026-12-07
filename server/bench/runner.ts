@@ -90,12 +90,19 @@ export function outcomeOf(key: string, file: string, events: { t: string }[], pa
   const stopped = last?.t === "run_finished" && last.reason === "stopped";
   // Only a stop says which boards were still playing; a time limit ends without a per-board event.
   const unfinished = stopped ? agents.filter((id) => !done.has(id)) : [];
+  // A dropped answer or a late one still cost what it cost: `cost` events carry
+  // spend that has no decision behind it, and are filtered by `paid` the same way.
+  const costUsd = core.reduce((sum, e) => {
+    if (e.t !== "decision" && e.t !== "cost") return sum;
+    if (paid && !paid.has(e.agentId)) return sum;
+    return sum + (e.t === "cost" ? e.usage.costUsd : (e.usage?.costUsd ?? 0));
+  }, 0);
   return {
     key,
     file,
     stoppedEarly: stopped && unfinished.length > 0,
     unfinished,
-    costUsd: core.reduce((sum, e) => (e.t === "decision" && (!paid || paid.has(e.agentId)) ? sum + (e.usage?.costUsd ?? 0) : sum), 0),
+    costUsd,
   };
 }
 
