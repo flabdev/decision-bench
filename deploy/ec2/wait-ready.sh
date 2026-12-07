@@ -1,7 +1,7 @@
 #!/bin/bash
 # Waits until the models on the GPU box answer real moves, then prints one test
 # move from each. Reports setup errors from the box's boot log as they appear.
-# Run after launch.sh:   deploy/ec2/wait-ready.sh [max-minutes]   (default 25 classic, 60 december)
+# Run after launch.sh:   deploy/ec2/wait-ready.sh [max-minutes]   (default 25 classic, 45 december)
 #
 # "Healthy" isn't enough: Strands Decider compiles its GPU kernels on the first
 # real request, which took over 30 seconds, longer than the arena's timeout. So
@@ -11,27 +11,25 @@ source "$(dirname "$0")/common.sh"
 get() { env_get "$1"; }
 ID=$(get EC2_INSTANCE_ID)
 [ -n "$ID" ] || { echo "No EC2_INSTANCE_ID in .env; run deploy/ec2/launch.sh first." >&2; exit 1; }
-# The December box serves eight models, three of them sharded across two GPUs, so
+# The December box serves six models, one of them sharded across two GPUs, so
 # it needs longer to warm up than the classic pair. Only december sets LAYA05_BASE_URL.
 DEFAULT_LIMIT=25
-[ -n "$(get LAYA05_BASE_URL)" ] && DEFAULT_LIMIT=60
+[ -n "$(get LAYA05_BASE_URL)" ] && DEFAULT_LIMIT=45
 LIMIT=$(( ${1:-$DEFAULT_LIMIT} * 60 ))
 
 # Short name → the .env address/key and the models.json id. The December box sets
-# eight addresses; the classic box only two, and the ones left unset are skipped,
+# six addresses; the classic box only two, and the ones left unset are skipped,
 # so the same loop serves both line-ups.
 declare -A BASE=(
   [laya]=LAYA_BASE_URL [laya05]=LAYA05_BASE_URL
   [strands]=STRANDS_BASE_URL [strands-e2b]=STRANDS_E2B_BASE_URL
   [strands-e4b]=STRANDS_E4B_BASE_URL [strands-12b]=STRANDS_12B_BASE_URL
-  [strands-26b]=STRANDS_26B_BASE_URL [strands-31b]=STRANDS_31B_BASE_URL
 )
 declare -A KEYVAR=([laya]=LAYA_API_KEY [laya05]=LAYA05_API_KEY)
 declare -A MODEL=(
   [laya]=live-laya [laya05]=live-laya-05
   [strands]=live-strands [strands-e2b]=live-strands-e2b
   [strands-e4b]=live-strands-e4b [strands-12b]=live-strands-12b
-  [strands-26b]=live-strands-26b [strands-31b]=live-strands-31b
 )
 declare -A URL AUTH READY
 for m in "${!BASE[@]}"; do

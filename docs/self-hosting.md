@@ -7,8 +7,9 @@ Two families of decision models have open weights and run on hardware you provid
   Two versions are hosted: `live-laya` (0.4.8) and `live-laya-05` (0.5.12).
 - [AWS Strands Decider](https://github.com/strands-labs/strands-decider) (Apache 2.0): a
   family on Qwen3.5 and gemma4, from 1.9B to 31B. Its `strands-decider serve` speaks the
-  same API. The bench hosts v1 (2B, `live-strands`) and the v2 sizes
-  (`live-strands-e2b`, `-e4b`, `-12b`, `-26b`, `-31b`).
+  same API. The bench hosts v1 (2B, `live-strands`) and the decent-size v2 models
+  (`live-strands-e2b`, `-e4b`, `-12b`). The 26B-A4B and 31B v2 models are left out to
+  keep the box small and cheap: each needs two L40S of its own.
 
 All plug into the Decision adapter unchanged; `models.json` reads their addresses from
 one `*_BASE_URL` variable each (`LAYA_BASE_URL`, `LAYA05_BASE_URL`, `STRANDS_BASE_URL`,
@@ -19,7 +20,7 @@ one `*_BASE_URL` variable each (`LAYA_BASE_URL`, `LAYA05_BASE_URL`, `STRANDS_BAS
 ```sh
 deploy/ec2/launch.sh        # g5.xlarge, NVIDIA A10G, $1.006/hour on demand in us-east-1
                             #   Laya 0.4.8 + Strands Decider 2B v1
-LINEUP=december deploy/ec2/launch.sh   # g6e.48xlarge (8 x L40S 48 GB), the whole line-up
+LINEUP=december deploy/ec2/launch.sh   # g6e.12xlarge (4 x L40S 48 GB), the decent-size line-up
 deploy/ec2/wait-ready.sh    # waits until every server answers real moves
 deploy/ec2/launch.sh --dry-run         # print the box and its boot script, create nothing
 bun dev                     # restart so the page uses the new address
@@ -31,13 +32,14 @@ deploy/ec2/teardown.sh      # when you're done
   `*_BASE_URL` values into `.env`, and has the box **delete itself** when its timer runs
   out (one hour for the classic box, five for the December one; pass other minutes as the
   first argument). It needs AWS credentials in `.env` and checks them first. The default
-  `LINEUP=classic` is the g5.xlarge pair; `LINEUP=december` is the g6e.48xlarge below.
+  `LINEUP=classic` is the g5.xlarge pair; `LINEUP=december` is the g6e.12xlarge below.
   `WITH_LAYA=0` on the classic box serves Strands only.
-- `LINEUP=december` packs eight servers onto one g6e.48xlarge (8 x L40S 48 GB) with a
-  400 GB root volume, pinned with `CUDA_VISIBLE_DEVICES`: GPU 0 hosts both Laya versions,
-  Strands v1 2B and the E2B; GPU 1 the E4B; GPUs 2–3 the 12B, GPUs 4–5 the 26B-A4B and
-  GPUs 6–7 the 31B, the last three with `--device-map auto`. E2B is ordered after the
-  other three on GPU 0 (`After=`), so they do not all build their checkpoints at once.
+- `LINEUP=december` packs six servers onto one g6e.12xlarge (4 x L40S 48 GB) with a
+  250 GB root volume, pinned with `CUDA_VISIBLE_DEVICES`: GPU 0 hosts both Laya versions,
+  Strands v1 2B and the E2B; GPU 1 the E4B; GPUs 2–3 the 12B with `--device-map auto`.
+  E2B is ordered after the other three on GPU 0 (`After=`), so they do not all build
+  their checkpoints at once. The 26B-A4B and 31B were left out for cost: each needs two
+  L40S of its own, which would mean a bigger box than the decent-size line-up is worth.
   Strands v2 is pinned to the full commit
   `a775a0e0424d58eda2adcf41ad0d49a1b2b33c98` (it has `--device-map`, but its `serve` no
   longer takes `--strict-window`); v1 keeps its older pinned commit in its own
@@ -45,10 +47,10 @@ deploy/ec2/teardown.sh      # when you're done
   creating anything (the generated Laya keys are redacted).
 - `wait-ready.sh` waits for real answers, not just health checks: Strands compiles its
   GPU kernels on its first requests, which takes 30–60 seconds, longer than the arena's
-  timeout. It warms up every address the box set (two on the classic box, eight on the
+  timeout. It warms up every address the box set (two on the classic box, six on the
   December one), prints setup errors from the box's boot log as they appear, and ends
   with a test move through the arena's adapters for each model. It gives up after 25
-  minutes on the classic box and 60 on the December one (pass other minutes as the first
+  minutes on the classic box and 45 on the December one (pass other minutes as the first
   argument).
 - `teardown.sh` removes the box sooner, and cleans up (firewall rule, SSH key, `.env`
   settings) after one that already deleted itself.
@@ -129,7 +131,7 @@ What went wrong the first time, and what `deploy/ec2/` now does about it:
 | A passing health check didn't mean a model could answer; one failure went unnoticed for 20 minutes | `wait-ready.sh` waits for real answers, and prints errors from the boot log as they appear |
 | There was no way to log in to a failing box | A throwaway SSH key, with port 22 open to your current IP only; teardown removes both |
 | Strands needs bf16 and Triton kernels, which the T4 lacks | g5.xlarge (A10G, $1.006/hour) by default; the T4 only for Laya alone |
-| The December line-up's 12B, 26B and 31B models need more than one GPU each, v1 and v2 need different commits, and the v2 `serve` dropped `--strict-window` | `LINEUP=december` on one g6e.48xlarge (8 x L40S) with a 400 GB disk, each server pinned with `CUDA_VISIBLE_DEVICES` and the 12B/26B/31B sharded with `--device-map auto`; v2 gets the full commit `a775a0e0424d58eda2adcf41ad0d49a1b2b33c98`, v1 keeps its older commit and the only `--strict-window` |
+| The December line-up's 12B needs more than one GPU, v1 and v2 need different commits, and the v2 `serve` dropped `--strict-window` | `LINEUP=december` on one g6e.12xlarge (4 x L40S) with a 250 GB disk, each server pinned with `CUDA_VISIBLE_DEVICES` and the 12B sharded with `--device-map auto`; v2 gets the full commit `a775a0e0424d58eda2adcf41ad0d49a1b2b33c98`, v1 keeps its older commit and the only `--strict-window`. The 26B-A4B and 31B were dropped: two L40S each was more than the decent-size line-up needs |
 | The firewall kept a previous IP's access after the address changed | Every launch clears old rules |
 | Laya could silently fall back to the CPU | `LAYA_DEVICE=cuda`, so it fails loudly instead |
 | Temporary AWS credentials expired between sessions | `launch.sh` checks them first |

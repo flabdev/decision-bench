@@ -24,7 +24,7 @@ env_get() { grep -E "^$1=" .env | tail -1 | cut -d= -f2- | tr -d '"'; }
 self_hosted_env_keys() {
   printf '%s\n' LAYA_BASE_URL LAYA_API_KEY LAYA_HOST_NOTE LAYA05_BASE_URL LAYA05_API_KEY LAYA05_HOST_NOTE \
     STRANDS_BASE_URL STRANDS_HOST_NOTE STRANDS_E2B_BASE_URL STRANDS_E4B_BASE_URL \
-    STRANDS_12B_BASE_URL STRANDS_26B_BASE_URL STRANDS_31B_BASE_URL
+    STRANDS_12B_BASE_URL
 }
 
 # One name per AWS user for the box, its firewall rule and its SSH key, so two people

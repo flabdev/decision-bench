@@ -1,7 +1,7 @@
 #!/bin/bash
 # Boot script for the self-hosted decision models. launch.sh fills in the
 # double-underscore placeholders; keys are never committed. Each model runs under
-# systemd with its own CUDA_VISIBLE_DEVICES so large models can share the eight GPUs.
+# systemd with its own CUDA_VISIBLE_DEVICES so large models can share the four GPUs.
 set -euxo pipefail
 exec > >(tee /var/log/jev-setup.log) 2>&1
 
@@ -63,8 +63,9 @@ Environment=CUDA_VISIBLE_DEVICES=$5" "${7:-}"
 }
 
 if [ "__LINEUP__" = december ]; then
-  # GPU 0 hosts both Laya releases and the small v1 model. Each gets a separate
-  # process and virtualenv; the v2 servers share the commit-pinned environment.
+  # GPU 0 hosts both Laya releases and the small v1 model; E2B shares GPU 0 too. Each
+  # gets a separate process and virtualenv; the v2 servers share the commit-pinned
+  # environment.
   laya_install /opt/laya __LAYA_VERSION__ & p_laya=$!
   laya_install /opt/laya05 __LAYA05_VERSION__ & p_laya05=$!
   strands_install /opt/strands __STRANDS_COMMIT__ & p_strands=$!
@@ -78,18 +79,16 @@ if [ "__LINEUP__" = december ]; then
   { set +x; } 2>/dev/null # API keys must not appear in the console log.
   # GPU 0 carries the two small Laya servers, Strands v1 2B and E2B; E2B is ordered
   # last so the four do not build their checkpoints at once. E4B gets GPU 1 to itself,
-  # and the three sizes that exceed one 44.5 GiB L40S take two GPUs each via --device-map.
+  # and the 12B takes GPUs 2-3 (it exceeds one 44.5 GiB L40S) via --device-map.
   laya_start laya /opt/laya 8000 __LAYA_KEY__ 0 & p_laya=$!
   laya_start laya05 /opt/laya05 8010 __LAYA05_KEY__ 0 & p_laya05=$!
   strands_start strands /opt/strands __STRANDS_MODEL__ 8001 0 "--strict-window" & p_strands=$!
   strands_start strands-e2b /opt/strands-v2 __STRANDS_E2B_MODEL__ 8002 0 "" "laya.service laya05.service strands.service" & p_e2b=$!
   strands_start strands-e4b /opt/strands-v2 __STRANDS_E4B_MODEL__ 8003 1 "" & p_e4b=$!
   strands_start strands-12b /opt/strands-v2 __STRANDS_12B_MODEL__ 8004 2,3 "--device-map auto" & p_12b=$!
-  strands_start strands-26b /opt/strands-v2 __STRANDS_26B_MODEL__ 8005 4,5 "--device-map auto" & p_26b=$!
-  strands_start strands-31b /opt/strands-v2 __STRANDS_31B_MODEL__ 8006 6,7 "--device-map auto" & p_31b=$!
   set -x
   failed=""
-  for pair in "laya:$p_laya" "laya05:$p_laya05" "strands:$p_strands" "strands-e2b:$p_e2b" "strands-e4b:$p_e4b" "strands-12b:$p_12b" "strands-26b:$p_26b" "strands-31b:$p_31b"; do
+  for pair in "laya:$p_laya" "laya05:$p_laya05" "strands:$p_strands" "strands-e2b:$p_e2b" "strands-e4b:$p_e4b" "strands-12b:$p_12b"; do
     wait "${pair#*:}" || failed="$failed ${pair%%:*}"
   done
   if [ -n "$failed" ]; then echo "SETUP FAILED:$failed"; else echo "SETUP DONE"; fi
