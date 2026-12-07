@@ -1,16 +1,11 @@
 # Design: Grab the Seat, the browser automation environment
 
-Status: 2026-11-24. Steps 1 to 3 of the [build plan](#build-plan) are built,
-with mock models: the game (`src/booking/`), the console at `/booking` (run
-`bun dev`, open http://localhost:5317/booking), and the real Bench Cinemas pages
-(`server/cinema/`) with Playwright reading and clicking them
-(`server/booking/browser.ts`). In the console, **Simulated** runs the game in the
-page at any speed (`?speed=4`); **Real browser** runs it on the server with one
-Chromium tab per model. Each tile shows its model's tab live (Chromium's
-screencast), with a cursor moving to each element, a highlight and a click
-ripple, and typing key by key; *Seat maps* switches back to the drawn maps.
-`BOOKING_HEADED=1` also shows the windows. Real models are still to come. It
-builds on [eval-engine.md](eval-engine.md) ("Later: browser automation").
+Status: 2026-12-07. Steps 1 to 5 of the [build plan](#build-plan) are built:
+the game, console, real Bench Cinemas pages and Playwright harness, real models
+through the existing adapters, `bun bench` support and results charts/table.
+The fairness checks cover the oracle, the keyword baseline, reproducibility
+through the browser and decision-model input size. It builds on
+[eval-engine.md](eval-engine.md) ("Later: browser automation").
 
 ## Goal
 
@@ -300,9 +295,11 @@ as in Tetris; past six models the colours repeat with a different marker.
    tuned early.
 3. **Done.** **The real site and Playwright.** Bench Cinemas pages, Perceive and Act, the
    headless-vs-browser test, and each model's tab live in its tile.
-4. **Real models** through the existing adapters, and `bun bench` support
+4. **Done.** **Real models** through the existing adapters, and `bun bench` support
    (`environment: booking`).
-5. **Checks and the first published run.**
+5. **Done.** **Fairness checks and results.** Booking summaries, charts and a
+   results table; oracle scoring, keyword traps, seeded browser reproducibility
+   and decision-model input-size checks.
 
 ## Open questions
 

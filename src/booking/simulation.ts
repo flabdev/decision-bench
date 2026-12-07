@@ -425,8 +425,8 @@ export class BookingMatch implements Match<BookingEvent> {
     const task = site.task;
     if (!check.ok) return this.finishTask(a, "bad-booking", b, check.trap);
     const aisle = task.wantsAisle && site.aisleMet(b);
-    const speed = Math.round(30 * Math.max(0, 1 - site.time / task.windowMs));
-    this.finishTask(a, "booked", b, undefined, 100 + (aisle ? 20 : 0) + speed, aisle);
+    // Points follow the design's task table: 100 for a valid booking, +20 for each preference met.
+    this.finishTask(a, "booked", b, undefined, 100 + (aisle ? 20 : 0), aisle);
   }
 
   private finishTask(a: AgentState, outcome: TaskOutcome, b?: Booking, trap?: TrapKind, points = outcome === "bad-booking" ? 20 : 0, aisle = false) {

@@ -121,6 +121,42 @@ describe("match", () => {
     }
   });
 
+  test("the oracle meets every preference", () => {
+    const config = configFor(["bk-oracle"], { seed: 4, mode: "frozen", revealMs: 0 });
+    const match = new BookingMatch(config, bookingAgentsFor(config));
+    const events = [...match.start()];
+    for (let i = 0; i < 200_000 && !match.finished; i++) events.push(...match.step(100));
+
+    const finished = events.filter((event) => event.t === "task_finished");
+    expect(finished).toHaveLength(12);
+    for (const event of finished) {
+      const task = makeTask(config.seed, event.task);
+      expect(event.outcome).toBe("booked");
+      expect(event.points).toBe(100 + (task.wantsAisle ? 20 : 0));
+    }
+  });
+
+  test("every turn fits a 4096-token decision model", () => {
+    for (let seed = 1; seed <= 5; seed++) {
+      const config = configFor(["bk-oracle"], { seed, mode: "frozen", revealMs: 0 });
+      const sizes: number[] = [];
+      const oracle: Agent<BookingTurnDetail> = {
+        request(turn, deliver) {
+          const options = turn.action.options.map((option) => option.text).join("\n");
+          sizes.push(`${turn.observation[0].text}\n${options}`.length);
+          deliver({ status: "ok", choice: turn.detail.best[0] }, turn.requestedAt + 30);
+        },
+      };
+      const match = new BookingMatch(config, [oracle]);
+      match.start();
+      for (let i = 0; i < 200_000 && !match.finished; i++) match.step(100);
+      // The oracle books all 12 tasks, so this covers every task's pages and options.
+      expect(match.agents[0].results).toHaveLength(12);
+      expect(sizes.length).toBeGreaterThan(12);
+      expect(Math.max(...sizes)).toBeLessThan(12_000);
+    }
+  });
+
   test("the keyword bot falls for traps and runs out of lives", () => {
     const m = play(configFor(["bk-keyword"], { seed: 1, revealMs: 0 }));
     const a = m.agents[0];

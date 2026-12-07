@@ -174,4 +174,39 @@ describe("browser", () => {
       await h.close();
     }
   }, 90_000);
+
+  test("same seed, same site through the browser", async () => {
+    const cfg = configFor(["bk-oracle"], { seed: 3, tasks: 3, revealMs: 0 });
+    const h = await BrowserHarness.launch(base, ["m1"]);
+    try {
+      const first = await perceiveTexts(h, cfg);
+      const second = await perceiveTexts(h, cfg);
+      expect(second).toEqual(first);
+    } finally {
+      await h.close();
+    }
+  }, 120_000);
 });
+
+/** Plays a whole match through a harness, collecting every page a model read. */
+async function perceiveTexts(h: BrowserHarness, cfg: BookingConfig): Promise<string[]> {
+  const texts: string[] = [];
+  const recording: BookingHarness = {
+    open: (id, site) => h.open(id, site),
+    perceive: async (id, site) => {
+      const view = await h.perceive(id, site);
+      texts.push(view.text);
+      return view;
+    },
+    act: (id, site, key, text) => h.act(id, site, key, text),
+  };
+  const m = new BookingMatch(cfg, bookingAgentsFor(cfg), recording);
+  m.start();
+  const until = Date.now() + 60_000;
+  while (!m.finished && Date.now() < until) {
+    m.step(20);
+    await Bun.sleep(5);
+  }
+  expect(m.finished).toBe(true);
+  return texts;
+}
