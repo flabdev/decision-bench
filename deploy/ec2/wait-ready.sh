@@ -44,7 +44,7 @@ declare -A MODEL=(
   [strands]=live-strands [strands-e2b]=live-strands-e2b
   [strands-e4b]=live-strands-e4b
 )
-declare -A URL AUTH READY
+declare -A URL=() AUTH=() READY=()
 for m in "${!BASE[@]}"; do
   u=$(get "${BASE[$m]}")
   [ -z "$u" ] && continue
