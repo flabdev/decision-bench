@@ -10,11 +10,13 @@ shutdown -h +__SHUTDOWN_MINUTES__
 
 curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin sh
 
-unit() { # name, description, workdir, command, environment lines
+unit() { # name, description, workdir, command, environment lines, extra After= units
+  # The extra After= units order GPU 0's four servers: Laya and Strands v1 come up
+  # first, E2B last, so they don't all load their checkpoints at the same instant.
   cat > "/etc/systemd/system/$1.service" <<UNIT
 [Unit]
 Description=$2
-After=network-online.target
+After=network-online.target${6:+ $6}
 
 [Service]
 WorkingDirectory=$3
@@ -36,10 +38,10 @@ laya_install() { # directory, version
   uv pip install --python .venv "laya[serve]==$2"
 }
 
-laya_start() { # systemd name, directory, port, api key, gpu
+laya_start() { # systemd name, directory, port, api key, gpu, extra After= units
   unit "$1" "Laya decision server $2" "$2" "$2/.venv/bin/laya-serve" \
     "Environment=LAYA_HOST=0.0.0.0 LAYA_PORT=$3 LAYA_DEVICE=cuda LAYA_API_KEY=$4 LAYA_CUDA_AMP=fp16 LAYA_PRELOAD=1 LAYA_MODELS=typed-decisions LAYA_IDLE_UNLOAD_SECONDS=0 LAYA_MAX_TOKEN_BUDGET=8192 HF_HOME=$2/hf
-Environment=CUDA_VISIBLE_DEVICES=$5"
+Environment=CUDA_VISIBLE_DEVICES=$5" "${6:-}"
   echo "$1 STARTED"
 }
 
@@ -50,11 +52,13 @@ strands_install() { # directory, commit
   uv pip install --python .venv "strands-decider[cuda] @ git+https://github.com/strands-labs/strands-decider@$2"
 }
 
-strands_start() { # systemd name, directory, model, port, gpu visibility, extra args
+strands_start() { # systemd name, directory, model, port, gpu visibility, extra args, extra After= units
+  # --strict-window was removed by the v2 commit, so it is passed in the extra args
+  # (v1 only) rather than baked in here.
   unit "$1" "AWS Strands Decider decision server $3" "$2" \
-    "$2/.venv/bin/strands-decider serve $3 --host 0.0.0.0 --port $4 --device cuda --strict-window $6" \
+    "$2/.venv/bin/strands-decider serve $3 --host 0.0.0.0 --port $4 --device cuda $6" \
     "Environment=HF_HOME=$2/hf
-Environment=CUDA_VISIBLE_DEVICES=$5"
+Environment=CUDA_VISIBLE_DEVICES=$5" "${7:-}"
   echo "$1 STARTED"
 }
 
@@ -72,12 +76,15 @@ if [ "__LINEUP__" = december ]; then
   if [ -n "$failed" ]; then echo "SETUP FAILED:$failed"; exit 1; fi
 
   { set +x; } 2>/dev/null # API keys must not appear in the console log.
+  # GPU 0 carries the two small Laya servers, Strands v1 2B and E2B; E2B is ordered
+  # last so the four do not build their checkpoints at once. E4B gets GPU 1 to itself,
+  # and the three sizes that exceed one 44.5 GiB L40S take two GPUs each via --device-map.
   laya_start laya /opt/laya 8000 __LAYA_KEY__ 0 & p_laya=$!
   laya_start laya05 /opt/laya05 8010 __LAYA05_KEY__ 0 & p_laya05=$!
-  strands_start strands /opt/strands __STRANDS_MODEL__ 8001 0 "" & p_strands=$!
-  strands_start strands-e2b /opt/strands-v2 __STRANDS_E2B_MODEL__ 8002 1 "" & p_e2b=$!
-  strands_start strands-e4b /opt/strands-v2 __STRANDS_E4B_MODEL__ 8003 2 "" & p_e4b=$!
-  strands_start strands-12b /opt/strands-v2 __STRANDS_12B_MODEL__ 8004 3 "" & p_12b=$!
+  strands_start strands /opt/strands __STRANDS_MODEL__ 8001 0 "--strict-window" & p_strands=$!
+  strands_start strands-e2b /opt/strands-v2 __STRANDS_E2B_MODEL__ 8002 0 "" "laya.service laya05.service strands.service" & p_e2b=$!
+  strands_start strands-e4b /opt/strands-v2 __STRANDS_E4B_MODEL__ 8003 1 "" & p_e4b=$!
+  strands_start strands-12b /opt/strands-v2 __STRANDS_12B_MODEL__ 8004 2,3 "--device-map auto" & p_12b=$!
   strands_start strands-26b /opt/strands-v2 __STRANDS_26B_MODEL__ 8005 4,5 "--device-map auto" & p_26b=$!
   strands_start strands-31b /opt/strands-v2 __STRANDS_31B_MODEL__ 8006 6,7 "--device-map auto" & p_31b=$!
   set -x
@@ -102,7 +109,7 @@ else
     laya_start laya /opt/laya 8000 __LAYA_KEY__ 0 & p_laya=$!
     set -x
   fi
-  strands_start strands /opt/strands __STRANDS_MODEL__ 8001 0 "" & p_strands=$!
+  strands_start strands /opt/strands __STRANDS_MODEL__ 8001 0 "--strict-window" & p_strands=$!
   wait "$p_strands" || { echo "SETUP FAILED: strands"; exit 1; }
   if [ "__WITH_LAYA__" = 1 ]; then
     wait "$p_laya" || { echo "SETUP FAILED: laya"; exit 1; }

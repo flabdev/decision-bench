@@ -1,7 +1,7 @@
 #!/bin/bash
 # Waits until the models on the GPU box answer real moves, then prints one test
 # move from each. Reports setup errors from the box's boot log as they appear.
-# Run after launch.sh:   deploy/ec2/wait-ready.sh [max-minutes]   (default 25)
+# Run after launch.sh:   deploy/ec2/wait-ready.sh [max-minutes]   (default 25 classic, 60 december)
 #
 # "Healthy" isn't enough: Strands Decider compiles its GPU kernels on the first
 # real request, which took over 30 seconds, longer than the arena's timeout. So
@@ -11,7 +11,11 @@ source "$(dirname "$0")/common.sh"
 get() { env_get "$1"; }
 ID=$(get EC2_INSTANCE_ID)
 [ -n "$ID" ] || { echo "No EC2_INSTANCE_ID in .env; run deploy/ec2/launch.sh first." >&2; exit 1; }
-LIMIT=$(( ${1:-25} * 60 ))
+# The December box serves eight models, three of them sharded across two GPUs, so
+# it needs longer to warm up than the classic pair. Only december sets LAYA05_BASE_URL.
+DEFAULT_LIMIT=25
+[ -n "$(get LAYA05_BASE_URL)" ] && DEFAULT_LIMIT=60
+LIMIT=$(( ${1:-$DEFAULT_LIMIT} * 60 ))
 
 # Short name → the .env address/key and the models.json id. The December box sets
 # eight addresses; the classic box only two, and the ones left unset are skipped,

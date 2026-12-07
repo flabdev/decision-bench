@@ -33,17 +33,23 @@ deploy/ec2/teardown.sh      # when you're done
   first argument). It needs AWS credentials in `.env` and checks them first. The default
   `LINEUP=classic` is the g5.xlarge pair; `LINEUP=december` is the g6e.48xlarge below.
   `WITH_LAYA=0` on the classic box serves Strands only.
-- `LINEUP=december` packs eight servers onto one g6e.48xlarge (8 x L40S 48 GB), pinned
-  with `CUDA_VISIBLE_DEVICES`: GPU 0 hosts both Laya versions and Strands v1 2B; GPU 1 the
-  E2B, GPU 2 the E4B, GPU 3 the 12B; GPUs 4–5 the 26B-A4B and GPUs 6–7 the 31B, both with
-  `--device-map auto`. Strands v2 is pinned to commit `a775a0e042` (it has `--device-map`);
-  v1 keeps its older pinned commit in its own virtualenv. Pass `--dry-run` to see the
-  rendered units and instance type without creating anything.
+- `LINEUP=december` packs eight servers onto one g6e.48xlarge (8 x L40S 48 GB) with a
+  400 GB root volume, pinned with `CUDA_VISIBLE_DEVICES`: GPU 0 hosts both Laya versions,
+  Strands v1 2B and the E2B; GPU 1 the E4B; GPUs 2–3 the 12B, GPUs 4–5 the 26B-A4B and
+  GPUs 6–7 the 31B, the last three with `--device-map auto`. E2B is ordered after the
+  other three on GPU 0 (`After=`), so they do not all build their checkpoints at once.
+  Strands v2 is pinned to the full commit
+  `a775a0e0424d58eda2adcf41ad0d49a1b2b33c98` (it has `--device-map`, but its `serve` no
+  longer takes `--strict-window`); v1 keeps its older pinned commit in its own
+  virtualenv. Pass `--dry-run` to see the rendered units and instance type without
+  creating anything (the generated Laya keys are redacted).
 - `wait-ready.sh` waits for real answers, not just health checks: Strands compiles its
   GPU kernels on its first requests, which takes 30–60 seconds, longer than the arena's
   timeout. It warms up every address the box set (two on the classic box, eight on the
   December one), prints setup errors from the box's boot log as they appear, and ends
-  with a test move through the arena's adapters for each model.
+  with a test move through the arena's adapters for each model. It gives up after 25
+  minutes on the classic box and 60 on the December one (pass other minutes as the first
+  argument).
 - `teardown.sh` removes the box sooner, and cleans up (firewall rule, SSH key, `.env`
   settings) after one that already deleted itself.
 - Debugging: `ssh -i .ec2-key.pem ubuntu@$EC2_IP`, then `journalctl -u 'laya*' -u 'strands*'`
@@ -73,16 +79,17 @@ LAYA_MODELS=typed-decisions LAYA_PRELOAD=1 LAYA_PORT=8000 .venv/bin/laya-serve
 
 Strands Decider needs a recent NVIDIA GPU, an Apple-silicon Mac (`--device mlx` or
 `mps`) or a CPU (seconds per move). Install from GitHub, not PyPI: the PyPI release
-0.1.0 is older than these checkpoints. The v2 gemma4 sizes need commit `a775a0e042`
-(it has `--device-map`); v1 keeps its older commit.
+0.1.0 is older than these checkpoints. The v2 gemma4 sizes need commit
+`a775a0e0424d58eda2adcf41ad0d49a1b2b33c98` (it has `--device-map`, but its `serve` no
+longer takes `--strict-window`); v1 keeps its older commit.
 
 ```sh
 python -m venv .venv && .venv/bin/pip install "strands-decider @ git+https://github.com/strands-labs/strands-decider@b9fc83626bcca822d00f822d6c2e151b8d244ee9"
 .venv/bin/strands-decider serve StrandsAgents/strands-decider-2B-qwen3.5-v1-2610 --port 8001 --strict-window
 
 # A v2 size, each on its own port and GPU:
-git+https://github.com/strands-labs/strands-decider@a775a0e042
-.venv/bin/strands-decider serve strands-decider-E2B-gemma4-v2-2611 --port 8002 --strict-window
+git+https://github.com/strands-labs/strands-decider@a775a0e0424d58eda2adcf41ad0d49a1b2b33c98
+.venv/bin/strands-decider serve StrandsAgents/strands-decider-E2B-gemma4-v2-2611 --port 8002
 ```
 
 Then in `.env`:
@@ -122,7 +129,7 @@ What went wrong the first time, and what `deploy/ec2/` now does about it:
 | A passing health check didn't mean a model could answer; one failure went unnoticed for 20 minutes | `wait-ready.sh` waits for real answers, and prints errors from the boot log as they appear |
 | There was no way to log in to a failing box | A throwaway SSH key, with port 22 open to your current IP only; teardown removes both |
 | Strands needs bf16 and Triton kernels, which the T4 lacks | g5.xlarge (A10G, $1.006/hour) by default; the T4 only for Laya alone |
-| The December line-up's 26B and 31B models need two GPUs each, and v1 and v2 need different commits | `LINEUP=december` on one g6e.48xlarge (8 x L40S), each server pinned with `CUDA_VISIBLE_DEVICES`; v2 gets commit `a775a0e042`, v1 keeps its older pinned commit |
+| The December line-up's 12B, 26B and 31B models need more than one GPU each, v1 and v2 need different commits, and the v2 `serve` dropped `--strict-window` | `LINEUP=december` on one g6e.48xlarge (8 x L40S) with a 400 GB disk, each server pinned with `CUDA_VISIBLE_DEVICES` and the 12B/26B/31B sharded with `--device-map auto`; v2 gets the full commit `a775a0e0424d58eda2adcf41ad0d49a1b2b33c98`, v1 keeps its older commit and the only `--strict-window` |
 | The firewall kept a previous IP's access after the address changed | Every launch clears old rules |
 | Laya could silently fall back to the CPU | `LAYA_DEVICE=cuda`, so it fails loudly instead |
 | Temporary AWS credentials expired between sessions | `launch.sh` checks them first |

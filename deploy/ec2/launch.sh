@@ -43,7 +43,7 @@ case $LINEUP in
     ;;
   december)
     TYPE=${INSTANCE_TYPE:-g6e.48xlarge}
-    DISK=200
+    DISK=400
     PORTS="22 8000 8010 8001 8002 8003 8004 8005 8006"
     DEFAULT_MINUTES=300
     ;;
@@ -61,14 +61,16 @@ STRANDS_MODEL=${STRANDS_MODEL:-StrandsAgents/strands-decider-2B-qwen3.5-v1-2610}
 # is what the classic box serves; the v2 gemma4 sizes and the --device-map flag
 # they need live in the December line-up, so v1 keeps the older pinned commit.
 STRANDS_COMMIT=${STRANDS_COMMIT:-b9fc83626bcca822d00f822d6c2e151b8d244ee9}
-STRANDS_V2_COMMIT=${STRANDS_V2_COMMIT:-a775a0e042}
+STRANDS_V2_COMMIT=${STRANDS_V2_COMMIT:-a775a0e0424d58eda2adcf41ad0d49a1b2b33c98}
 LAYA_VERSION=${LAYA_VERSION:-0.4.8}
 LAYA05_VERSION=${LAYA05_VERSION:-0.5.12}
-STRANDS_E2B_MODEL=${STRANDS_E2B_MODEL:-strands-decider-E2B-gemma4-v2-2611}
-STRANDS_E4B_MODEL=${STRANDS_E4B_MODEL:-strands-decider-E4B-gemma4-v2-2611}
-STRANDS_12B_MODEL=${STRANDS_12B_MODEL:-strands-decider-12B-gemma4-v2-2611}
-STRANDS_26B_MODEL=${STRANDS_26B_MODEL:-strands-decider-26B-A4B-gemma4-v2-2611}
-STRANDS_31B_MODEL=${STRANDS_31B_MODEL:-strands-decider-31B-gemma4-v2-2611}
+# The serve CLI takes the Hub repo id, so the v2 sizes carry the StrandsAgents/
+# org prefix; models.json's `model` fields stay short, like v1.
+STRANDS_E2B_MODEL=${STRANDS_E2B_MODEL:-StrandsAgents/strands-decider-E2B-gemma4-v2-2611}
+STRANDS_E4B_MODEL=${STRANDS_E4B_MODEL:-StrandsAgents/strands-decider-E4B-gemma4-v2-2611}
+STRANDS_12B_MODEL=${STRANDS_12B_MODEL:-StrandsAgents/strands-decider-12B-gemma4-v2-2611}
+STRANDS_26B_MODEL=${STRANDS_26B_MODEL:-StrandsAgents/strands-decider-26B-A4B-gemma4-v2-2611}
+STRANDS_31B_MODEL=${STRANDS_31B_MODEL:-StrandsAgents/strands-decider-31B-gemma4-v2-2611}
 KEY_FILE=.ec2-key.pem
 LAYA_KEY=$(openssl rand -hex 24)
 LAYA05_KEY=$(openssl rand -hex 24)
@@ -90,8 +92,9 @@ if grep -q '__[A-Z_]*__' "$USERDATA"; then echo "Unfilled placeholder in user-da
 
 if [ "$DRY_RUN" = 1 ]; then
   echo "LINEUP=$LINEUP would launch a $TYPE with a ${DISK} GB root volume, firewall open on ports ${PORTS// /, }, deleting itself after $MINUTES minutes."
-  echo "--- user-data.sh ---"
-  cat "$USERDATA"
+  echo "--- user-data.sh (Laya API keys redacted) ---"
+  # The freshly generated Laya keys are only for the box; never print them.
+  sed -e "s|$LAYA_KEY|<redacted>|g" -e "s|$LAYA05_KEY|<redacted>|g" "$USERDATA"
   exit 0
 fi
 
@@ -147,7 +150,7 @@ sed -i -E "/^($(self_hosted_env_keys | paste -sd'|')|EC2_INSTANCE_ID|EC2_IP|EC2_
   echo "EC2_ENDS_AT=$ENDS"
   if [ "$LINEUP" = december ]; then
     printf 'LAYA_BASE_URL=http://%s:8000\nLAYA_API_KEY=%s\nLAYA_HOST_NOTE="self-hosted on an %s GPU in %s"\n' "$IP" "$LAYA_KEY" "$GPU" "$AWS_REGION"
-    printf 'LAYA05_BASE_URL=http://%s:8010\nLAYA05_API_KEY=%s\n' "$IP" "$LAYA05_KEY"
+    printf 'LAYA05_BASE_URL=http://%s:8010\nLAYA05_API_KEY=%s\nLAYA05_HOST_NOTE="self-hosted on an %s GPU in %s"\n' "$IP" "$LAYA05_KEY" "$GPU" "$AWS_REGION"
     printf 'STRANDS_BASE_URL=http://%s:8001\nSTRANDS_HOST_NOTE="self-hosted on an %s GPU in %s"\n' "$IP" "$GPU" "$AWS_REGION"
     for spec in E2B:8002 E4B:8003 12B:8004 26B:8005 31B:8006; do
       printf 'STRANDS_%s_BASE_URL=http://%s:%s\n' "${spec%%:*}" "$IP" "${spec##*:}"

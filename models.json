@@ -37,7 +37,7 @@
       "id": "live-laya-05",
       "label": "Laya 0.5.12",
       "adapter": "decision",
-      "description": "Open-source decision model laya typed-decisions, ${LAYA_HOST_NOTE:-self-hosted}",
+      "description": "Open-source decision model laya typed-decisions, ${LAYA05_HOST_NOTE:-self-hosted}",
       "baseUrl": "${LAYA05_BASE_URL}",
       "model": "typed-decisions",
       "apiKey": "${LAYA05_API_KEY:-}",
