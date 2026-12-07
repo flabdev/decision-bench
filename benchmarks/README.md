@@ -12,7 +12,7 @@ Two `bun bench` runs of nine models: Jev, Cloudflare Clef, GPT-6.1 Sol, Claude O
 
 The heuristic (Tetris) and the Oracle and Keyword bot (Grab the Seat) played too, as scripted reference players. Their events were taken out of these logs, because they aren't models. Each board or tab plays on its own, so no other model's numbers change.
 
-During the second Paused booking run, Bedrock's `us.` route for Claude Opus 5.5 returned `ServiceUnavailableException`, failing 88 of Opus's 177 decisions there. The Live booking runs and the Tetris runs used the `global.` route for the same model.
+During the second Paused booking run, Bedrock failed 88 of Claude Opus 5.5's 177 decisions there with "Bedrock is unable to process your request" (a `ServiceUnavailableException` on the `us.anthropic.claude-opus-5-5` inference profile). The logs don't record the profile: the Live booking runs and the Tetris runs were made after `models.json` switched to `global.anthropic.claude-opus-5-5`, which kept working.
 
 ```sh
 bun bench chart benchmarks/2026-12-07/tetris --out docs/media/results-2026-12-07-tetris

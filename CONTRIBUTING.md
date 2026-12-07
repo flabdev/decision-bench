@@ -9,6 +9,7 @@ gives it more time, needs a very good reason and a note in the README.
 
 ```sh
 bun install
+bunx playwright install chromium   # only for Grab the Seat in a real browser
 cp .env.example .env    # keys only for the models you want to try
 bun dev                 # http://localhost:5317
 ```

@@ -137,14 +137,16 @@ done
 # GPU capacity runs out zone by zone, so try each default subnet (one per zone) until one has room.
 SUBNETS=$(aws ec2 describe-subnets --filters Name=default-for-az,Values=true --query 'Subnets[].SubnetId' --output text)
 ID=""
+ERR=$(mktemp)
+trap 'rm -f "$USERDATA" "$ERR"' EXIT  # the user data holds the Laya keys
 for SUBNET in $SUBNETS; do
   ID=$(aws ec2 run-instances --image-id "$AMI" --instance-type "$TYPE" --count 1 \
     --key-name $NAME --security-group-ids "$SG" --subnet-id "$SUBNET" --user-data "file://$USERDATA" \
     --instance-initiated-shutdown-behavior terminate \
     --block-device-mappings "DeviceName=/dev/sda1,Ebs={VolumeSize=$DISK,VolumeType=gp3,DeleteOnTermination=true}" \
     --tag-specifications "ResourceType=instance,Tags=[$TAGS]" "ResourceType=volume,Tags=[$TAGS]" \
-    --query 'Instances[0].InstanceId' --output text 2>/tmp/run-instances.err) && break
-  grep -qE "InsufficientInstanceCapacity|Unsupported" /tmp/run-instances.err || { cat /tmp/run-instances.err >&2; exit 1; }
+    --query 'Instances[0].InstanceId' --output text 2>"$ERR") && break
+  grep -qE "InsufficientInstanceCapacity|Unsupported" "$ERR" || { cat "$ERR" >&2; exit 1; }
   echo "No $TYPE capacity in $(aws ec2 describe-subnets --subnet-ids "$SUBNET" --query 'Subnets[0].AvailabilityZone' --output text); trying the next zone." >&2
 done
 [ -n "$ID" ] && [ "$ID" != None ] || { echo "No $TYPE capacity in any zone of $AWS_REGION right now. Try again later, or set INSTANCE_TYPE." >&2; exit 1; }

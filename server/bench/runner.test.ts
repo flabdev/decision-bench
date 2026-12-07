@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -178,10 +178,12 @@ describe("booking benches", () => {
     // The browser rejects the second click of the match: the model whose click it was loses
     // that task as gave-up, but the browser is up, so the match plays on to run_finished.
     const outDir = tempDir();
+    // The rejected click is logged as an error on purpose; keep it out of the test output.
+    const quiet = spyOn(console, "error").mockImplementation(() => {});
     const outcomes = await runMatches(
       plans,
       fastOpts(outDir, { pace: "wall", browser: true, booking: settings, harnessFor: async () => directHarness((n) => n === 2) }),
-    );
+    ).finally(() => quiet.mockRestore());
     expect(outcomes.map((o) => o.status)).toEqual(["played"]);
     const events = readBookingEvents(outcomes[0].file);
     expect(events.at(-1)?.t).toBe("run_finished");

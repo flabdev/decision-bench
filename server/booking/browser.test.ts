@@ -217,7 +217,6 @@ describe("browser", () => {
     } finally {
       await h.close();
     }
-    console.log(`Longest browser prompt: ${longest.size} characters (seed ${longest.seed}, task ${longest.task}, turn ${longest.turn})`);
     expect(
       longest.size,
       `Longest prompt (${longest.size} chars, seed ${longest.seed}, task ${longest.task}, turn ${longest.turn}):\n${longest.prompt}`,
