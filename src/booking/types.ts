@@ -143,6 +143,7 @@ export type TaskOutcome = "booked" | "bad-booking" | "sold-out" | "gave-up" | "t
 export type BookingEvent =
   | { t: "run_started"; at: number; config: { agents: { id: string; name: string }[] } }
   | { t: "task_started"; at: number; task: number; level: number }
+  | { t: "cost"; at: number; agentId: string; usage: Usage }
   | {
       t: "decision";
       at: number;

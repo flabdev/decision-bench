@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { Agent } from "../core/types";
+import type { Agent, Answer } from "../core/types";
 import { bookingAgentsFor, bookingProfile } from "./agents";
 import { BookingMatch } from "./simulation";
 import { SiteCopy } from "./site";
@@ -126,12 +126,56 @@ describe("match", () => {
   });
 
   test("decision events record the deadline", () => {
-    const liveConfig = configFor(["bk-oracle"], { mode: "realtime", tasks: 1, revealMs: 0 });
-    const live = new BookingMatch(liveConfig, bookingAgentsFor(liveConfig));
+    const liveConfig = configFor(["bk-oracle"], { mode: "realtime", seed: 4, tasks: 3, revealMs: 0 });
+    const holder: { match: BookingMatch | null } = { match: null };
+    const asked: { task: number; deadlineMs: number; remainingMs: number }[] = [];
+    const agent: Agent<BookingTurnDetail> = {
+      request(turn, deliver) {
+        const site = holder.match!.agents[0].site!;
+        asked.push({ task: turn.detail.task, deadlineMs: turn.deadlineMs, remainingMs: site.task.windowMs - site.time });
+        deliver({ status: "ok", choice: turn.detail.best[0] }, turn.requestedAt + 30);
+      },
+    };
+    const live = new BookingMatch(liveConfig, [agent]);
+    holder.match = live;
     const liveEvents = live.start();
     for (let i = 0; i < 10_000 && !live.finished; i++) liveEvents.push(...live.step(100));
+
+    // Every turn's deadline is exactly the show's remaining window when it was asked.
+    expect(asked.length).toBeGreaterThan(3);
+    for (const a of asked) {
+      expect(a.deadlineMs).toBeGreaterThanOrEqual(0);
+      expect(Math.abs(a.deadlineMs - a.remainingMs)).toBeLessThanOrEqual(1);
+    }
+    // At least one turn after its task's first has strictly less time than the whole window.
+    const firstTurn = new Map<number, number>();
+    asked.forEach((a, i) => {
+      if (!firstTurn.has(a.task)) firstTurn.set(a.task, i);
+    });
+    const later = asked.filter((a, i) => firstTurn.get(a.task) !== i);
+    expect(later.length).toBeGreaterThan(0);
+    expect(later.some((a) => a.deadlineMs < makeTask(liveConfig.seed, a.task).windowMs)).toBe(true);
+
+    // The decisions in the log carry a deadline within the task's window.
     const liveDecisions = liveEvents.filter((e) => e.t === "decision");
+    expect(liveDecisions.length).toBe(asked.length);
     expect(liveDecisions.length).toBeGreaterThan(0);
+    liveDecisions.forEach((decision, i) => {
+      expect(decision.t).toBe("decision");
+      if (decision.t === "decision") expect(Math.abs(decision.deadlineMs - asked[i].deadlineMs)).toBeLessThanOrEqual(1);
+    });
+    const firstDecision = new Map<number, number>();
+    liveDecisions.forEach((decision, i) => {
+      if (decision.t === "decision" && !firstDecision.has(decision.task)) firstDecision.set(decision.task, i);
+    });
+    expect(
+      liveDecisions.some(
+        (decision, i) =>
+          decision.t === "decision" &&
+          firstDecision.get(decision.task) !== i &&
+          decision.deadlineMs < makeTask(liveConfig.seed, decision.task).windowMs,
+      ),
+    ).toBe(true);
     expect(
       liveDecisions.every((e) => {
         const deadlineMs = e.t === "decision" ? e.deadlineMs : 0;
@@ -159,6 +203,51 @@ describe("match", () => {
     const ok = events.filter((e) => e.t === "decision" && e.status === "ok");
     expect(ok.length).toBeGreaterThan(0);
     expect(ok.every((e) => e.t === "decision" && e.detail === "Input cut to fit…")).toBe(true);
+  });
+
+  test("an answer's detail does not hide why the match rejected it", () => {
+    const config = configFor(["bk-oracle"], { mode: "frozen", tasks: 1, revealMs: 0 });
+    // The answer is fine, but it names an option the turn did not offer.
+    const agent: Agent<BookingTurnDetail> = {
+      request: (turn, deliver) => deliver({ status: "ok", choice: "999", detail: "Input cut to fit…" }, turn.requestedAt + 1),
+    };
+    const match = new BookingMatch(config, [agent]);
+    const events = match.start();
+    for (let i = 0; i < 10_000 && !match.finished; i++) events.push(...match.step(100));
+    const invalid = events.filter((e) => e.t === "decision" && e.status === "invalid");
+    expect(invalid.length).toBeGreaterThan(0);
+    expect(
+      invalid.every((e) => e.t === "decision" && e.detail?.startsWith('"999" is not one of the options') && e.detail.includes("Input cut to fit…")),
+    ).toBe(true);
+  });
+
+  test("a paid answer that arrives after its turn was dropped is logged as a cost", () => {
+    const config = configFor(["bk-oracle"], { mode: "frozen", tasks: 1, revealMs: 0 });
+    const delivers: ((answer: Answer, at: number) => void)[] = [];
+    const slow: Agent<BookingTurnDetail> = {
+      request: (_turn, deliver) => {
+        delivers.push((answer, at) => deliver(answer, at));
+      },
+    };
+    const match = new BookingMatch(config, [slow]);
+    const events = match.start();
+    while (!events.some((e) => e.t === "decision" && e.status === "timeout") && !match.finished) events.push(...match.step(100));
+    expect(events.some((e) => e.t === "decision" && e.status === "timeout")).toBe(true);
+    expect(match.finished).toBe(false);
+    // The API answered, and charged, long after the frozen turn was dropped.
+    delivers[0]({ status: "ok", choice: "1", usage: { inputTokens: 5, outputTokens: 1, costUsd: 0.002 } }, match.t + 1);
+    events.push(...match.step(0));
+    const costs = events.filter((e) => e.t === "cost");
+    expect(costs).toHaveLength(1);
+    expect(costs[0]).toMatchObject({ t: "cost", agentId: "m1", usage: { inputTokens: 5, outputTokens: 1, costUsd: 0.002 } });
+
+    // A late answer after the run has stopped is not billed again: the run was aborted.
+    match.stop();
+    const second = delivers[1];
+    expect(second).toBeDefined();
+    second({ status: "ok", choice: "1", usage: { inputTokens: 1, outputTokens: 1, costUsd: 9 } }, match.t + 1);
+    events.push(...match.step(0));
+    expect(events.filter((e) => e.t === "cost")).toHaveLength(1);
   });
 
   test("the oracle books every task, live and paused", () => {

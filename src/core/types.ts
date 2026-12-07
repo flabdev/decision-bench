@@ -90,10 +90,11 @@ export interface Environment<C, E, D = unknown> {
 export type CoreEvent =
   | { t: "run_started"; at: number; config: { agents: { id: string; name: string }[] } }
   | { t: "decision"; at: number; agentId: string; status: string; latencyMs: number; usage?: Usage }
+  | { t: "cost"; at: number; agentId: string; usage: Usage }
   | { t: "episode_finished"; at: number; agentId: string; outcome: string }
   | { t: "run_finished"; at: number; reason: "all_out" | "time_limit" | "stopped" };
 
-const CORE_EVENTS: ReadonlySet<string> = new Set(["run_started", "decision", "episode_finished", "run_finished"]);
+const CORE_EVENTS: ReadonlySet<string> = new Set(["run_started", "decision", "cost", "episode_finished", "run_finished"]);
 
 export function isCoreEvent(e: { t: string }): e is CoreEvent {
   return CORE_EVENTS.has(e.t);

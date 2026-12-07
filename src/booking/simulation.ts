@@ -355,7 +355,15 @@ export class BookingMatch implements Match<BookingEvent> {
     impl.request(
       turn,
       (answer, arrivesAt, latencyMs) => {
-        if (a.pending !== pending || pending.answer || this.finished) return;
+        if (a.pending !== pending || pending.answer || this.finished) {
+          // A drop: the turn moved on (sold out, gave up, timed out) while the
+          // API was still working. It charged for that answer, so log the spend
+          // even though the decision itself is gone. A stopped run is not billed.
+          if (a.pending !== pending && !pending.answer && !this.finished && (answer.usage?.costUsd ?? 0) > 0) {
+            this.out.push({ t: "cost", at: this.t, agentId: a.id, usage: answer.usage! });
+          }
+          return;
+        }
         pending.answer = answer;
         pending.arrivesAt = Math.max(arrivesAt, pending.requestedAt);
         pending.latencyMs = latencyMs ?? Math.max(0, arrivesAt - pending.requestedAt);
@@ -419,6 +427,10 @@ export class BookingMatch implements Match<BookingEvent> {
     const text = opt ? opt.text : status === "timeout" ? "No answer in time" : status === "error" ? "Request failed" : "Not a valid option";
     a.log.push({ task: this.taskIndex, page: p.page, text, status, grade, trap: status === "ok" ? trap : undefined, latencyMs });
     if (a.log.length > 60) a.log.splice(0, a.log.length - 60);
+    // Keep the match's own reason first: "999" is not one of the options says why
+    // the answer was refused, and the answer's detail (a cut-off prompt) is
+    // extra context, not a replacement.
+    const answerDetail = p.answer?.detail;
     this.out.push({
       t: "decision",
       at: this.t,
@@ -431,7 +443,7 @@ export class BookingMatch implements Match<BookingEvent> {
       grade,
       usage: p.answer?.usage,
       deadlineMs: p.deadlineMs,
-      detail: p.answer?.detail ?? detail,
+      detail: detail && answerDetail ? `${detail}; ${answerDetail}` : (detail ?? answerDetail),
     });
   }
 

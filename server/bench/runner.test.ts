@@ -283,6 +283,27 @@ describe("outcomeOf", () => {
     expect(o).toEqual({ key: "k", file: "f.jsonl", stoppedEarly: true, unfinished: ["c"], costUsd: 0.25 });
   });
 
+  test("sums late-answer cost events without changing decision counting", () => {
+    const events = [
+      {
+        t: "run_started",
+        at: 0,
+        config: {
+          agents: [
+            { id: "a", name: "A" },
+            { id: "b", name: "B" },
+          ],
+        },
+      },
+      { t: "decision", at: 1, agentId: "a", status: "timeout", latencyMs: 30_000, usage: { inputTokens: 10, outputTokens: 2, costUsd: 0.25 } },
+      { t: "cost", at: 2, agentId: "a", usage: { inputTokens: 5, outputTokens: 1, costUsd: 0.125 } },
+      { t: "cost", at: 3, agentId: "b", usage: { inputTokens: 5, outputTokens: 1, costUsd: 0.5 } },
+      { t: "run_finished", at: 4, reason: "all_out" },
+    ];
+    expect(outcomeOf("k", "f.jsonl", events).costUsd).toBe(0.875);
+    expect(outcomeOf("k", "f.jsonl", events, new Set(["a"])).costUsd).toBe(0.375);
+  });
+
   test("counts a board done from episode_finished alone, and ignores a board that only has its Tetris event", () => {
     const config = { agents: [{ id: "a" }, { id: "b" }] };
     const onlyEpisode = [
