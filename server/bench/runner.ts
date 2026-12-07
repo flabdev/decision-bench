@@ -10,7 +10,9 @@ import { isCoreEvent } from "../../src/core/types";
 import { BrowserHarness } from "../booking/browser";
 import { bookingAgentFor } from "../booking/sources";
 import { cinemaRoutes } from "../cinema/routes";
+import { models } from "../sources";
 import type { BenchConfig, BenchEnvironment } from "./config";
+import type { BenchEntrant } from "./entrants";
 import type { BookingMatchPlan, MatchPlan } from "./plan";
 
 // Plays the matches one at a time. A match's events are buffered and written to
@@ -22,8 +24,10 @@ import type { BookingMatchPlan, MatchPlan } from "./plan";
 // Grab the Seat plays through the same loop. When the booking bench drives a
 // real Chromium, one server serves the cinema pages for the whole bench and each
 // match gets its own browser harness, closed when the match ends. A browser that
-// stops answering cuts that match short (its log never ends with run_finished),
-// so the bench goes on to the next match and a re-run plays this one again.
+// is gone (closed or crashed) cuts that match short (its log never ends with
+// run_finished), so the bench goes on to the next match and a re-run plays this
+// one again. A per-step browser error is the match's own business: it ends that
+// model's task as gave-up and the match keeps playing.
 
 /** A finished log or folder that was made by a different bench: the run stops rather than mix results. */
 export class ResumeMismatchError extends Error {}
@@ -52,7 +56,11 @@ export interface BookingSettings {
 }
 
 /** A booking harness the runner may close; a plain object is enough in tests. */
-export type RunnerHarness = BookingHarness & { close?(): Promise<void> };
+export type RunnerHarness = BookingHarness & {
+  close?(): Promise<void>;
+  /** True once the browser itself is gone (closed or crashed). Per-step errors are not failures. */
+  disconnected?(): boolean;
+};
 
 export interface RunOptions {
   outDir: string;
@@ -68,6 +76,8 @@ export interface RunOptions {
   browser?: boolean;
   /** Booking browser only, for tests: the harness for a match instead of launching Chromium. */
   harnessFor?(plan: BookingMatchPlan): Promise<RunnerHarness>;
+  /** Booking only: the bench's entrants in the plan's agent order, so an inline model's config reaches its agent. */
+  bookingEntrants?: readonly BenchEntrant[];
   maxCostUsd?: number;
   /** The ids of the agents whose costs are real spend (live models). Mock costs are play money and are left out of the cap. */
   paidAgents?: readonly string[];
@@ -227,15 +237,12 @@ async function readFinished(file: string): Promise<ArenaEvent[] | null> {
 }
 
 async function play(plan: MatchPlan, file: string, opts: RunOptions, baseUrl: string | null): Promise<{ t: string }[]> {
-  const harness = plan.environment === "booking" ? await launchHarness(plan, opts, baseUrl) : null;
-  const match: Match<{ t: string }> =
+  // Build every agent before the browser starts: an unknown model must fail here, not with a Chromium already open.
+  const bookingAgents =
     plan.environment === "booking"
-      ? new BookingMatch(
-          plan.config,
-          plan.config.agents.map((s) => bookingAgentFor(s, plan.config.seed)),
-          harness?.guarded ?? null,
-        )
-      : tetris.createMatch(plan.config, opts.agentsFor(plan));
+      ? plan.config.agents.map((spec, i) => bookingAgentFor(spec, plan.config.seed, models, opts.bookingEntrants?.[i]?.model))
+      : null;
+  const harness = plan.environment === "booking" ? await launchHarness(plan, opts, baseUrl) : null;
   const writer = Bun.file(file).writer();
   const events: { t: string }[] = [];
   const done = new Set<string>();
@@ -248,6 +255,10 @@ async function play(plan: MatchPlan, file: string, opts: RunOptions, baseUrl: st
     }
   };
   try {
+    const match: Match<{ t: string }> =
+      plan.environment === "booking"
+        ? new BookingMatch(plan.config, bookingAgents!, harness?.guarded ?? null)
+        : tetris.createMatch(plan.config, opts.agentsFor(plan));
     emit(match.start());
     let last = performance.now();
     while (!match.finished) {
@@ -259,8 +270,13 @@ async function play(plan: MatchPlan, file: string, opts: RunOptions, baseUrl: st
         emit(match.step(Math.min(now - last, 250)));
         last = now;
       }
-      // The browser stopped answering: cut this match short, write no run_finished, and let the bench go on.
-      if (harness?.guarded.failed) break;
+      // A browser that is gone cuts this match short. Fire the abort so in-flight model
+      // calls stop, but drop the run_finished it returns: the log stays unfinished and a
+      // re-run plays this match again. A per-step error never reaches here (see MatchHarness).
+      if (harness?.guarded.failed && !match.finished) {
+        match.stop();
+        break;
+      }
       if (!match.finished && done.size >= need) emit(match.stop());
     }
   } finally {
@@ -289,34 +305,28 @@ async function launchHarness(plan: BookingMatchPlan, opts: RunOptions, baseUrl: 
 }
 
 /**
- * Wraps a harness so the runner can tell that the browser stopped working. The
- * match swallows a per-step error (a seat taken out from under a click), so the
- * wrapper sets `failed` before passing the rejection on: a whole-browser crash
- * reaches the runner even though the match keeps playing.
+ * Wraps a harness so the runner can tell that the whole browser is gone. A per-step
+ * error (a seat taken out from under a click) is left to the match, which ends that
+ * model's task as gave-up and keeps playing; only a disconnected browser cuts the
+ * match short, so this reports the harness's own liveness rather than watching calls.
  */
 class MatchHarness implements BookingHarness {
-  failed = false;
-  constructor(private readonly inner: BookingHarness) {}
+  constructor(private readonly inner: RunnerHarness) {}
+
+  get failed(): boolean {
+    return this.inner.disconnected?.() ?? false;
+  }
 
   open(agentId: string, site: Parameters<BookingHarness["open"]>[1]): Promise<void> {
-    return this.watch(() => this.inner.open(agentId, site));
+    return this.inner.open(agentId, site);
   }
 
   perceive(agentId: string, site: Parameters<BookingHarness["perceive"]>[1]) {
-    return this.watch(() => this.inner.perceive(agentId, site));
+    return this.inner.perceive(agentId, site);
   }
 
   act(agentId: string, site: Parameters<BookingHarness["act"]>[1], key: Parameters<BookingHarness["act"]>[2], text: string) {
-    return this.watch(() => this.inner.act(agentId, site, key, text));
-  }
-
-  private async watch<T>(run: () => Promise<T>): Promise<T> {
-    try {
-      return await run();
-    } catch (err) {
-      this.failed = true;
-      throw err;
-    }
+    return this.inner.act(agentId, site, key, text);
   }
 }
 

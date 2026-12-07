@@ -289,6 +289,8 @@ async function play(cfg: BenchConfig, entrants: BenchEntrant[], outDir: string, 
       ...(booking ? { booking, browser: booking.browser } : {}),
       maxCostUsd: cfg.maxCostUsd,
       paidAgents: paid,
+      // Booking plans build their agents from each model's id and config; the entrants are in the plan's agent order.
+      ...(cfg.environment === "booking" ? { bookingEntrants: entrants } : {}),
       agentsFor: (plan) => {
         // A booking plan builds its own agents from each model's id and the seed; only Tetris uses these.
         if (plan.environment !== "tetris") return [];

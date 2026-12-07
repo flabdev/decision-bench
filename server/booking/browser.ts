@@ -262,6 +262,11 @@ export class BrowserHarness implements BookingHarness {
     await this.browser.close().catch(() => {});
   }
 
+  /** True once the whole browser is gone (closed or crashed), so the runner can cut the match short. */
+  disconnected(): boolean {
+    return !this.browser.isConnected();
+  }
+
   private tab(agentId: string): Tab {
     const t = this.tabs.get(agentId);
     if (!t) throw new Error(`No browser tab for ${agentId}`);

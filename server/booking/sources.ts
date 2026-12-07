@@ -4,6 +4,7 @@ import type { BookingAgent, BookingAgentSpec } from "../../src/booking/types";
 import { deriveSeed } from "../../src/engine/rng";
 import { sourceFor } from "../adapters";
 import type { ModelStore } from "../models/store";
+import type { ModelConfig } from "../models/types";
 import { health, models } from "../sources";
 
 // What can play Grab the Seat: the mocked profiles and baselines, then every
@@ -35,8 +36,9 @@ export function bookingSources(store: ModelStore = models): BookingSourceInfo[] 
 /**
  * The agent for one model. A mock profile runs in-process, seeded from the run
  * seed and the model's slot as before; anything else goes through its adapter.
+ * An inline bench model has no entry in the store, so its config is passed in.
  */
-export function bookingAgentFor(spec: BookingAgentSpec, seed: number, store: ModelStore = models): BookingAgent {
+export function bookingAgentFor(spec: BookingAgentSpec, seed: number, store: ModelStore = models, inline?: ModelConfig): BookingAgent {
   if (isBookingMock(spec.sourceId)) return createBookingMock(bookingProfile(spec.sourceId), deriveSeed(seed, `agent-${spec.id}`));
-  return sourceFor(store.resolve(spec.sourceId));
+  return sourceFor(inline ?? store.resolve(spec.sourceId));
 }
