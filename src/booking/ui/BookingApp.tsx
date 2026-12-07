@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { SourceInfo } from "../../arena/types";
 import { ThemeToggle } from "../../ui/ThemeToggle";
-import { bookingAgentsFor, bookingProfile } from "../agents";
+import { BOOKING_PROFILES, bookingAgentsFor } from "../agents";
 import { BookingMatch } from "../simulation";
-import { type BookingConfig, type ClockMode, DEFAULT_BOOKING_CONFIG } from "../types";
+import { type BookingAgentSpec, type BookingConfig, type ClockMode, DEFAULT_BOOKING_CONFIG } from "../types";
 import { type MatchView, toView } from "../view";
 import { fmtMs, fmtSecs, gameClock, OUTCOME_LABEL, rupees, seatRange, TRAP_LABEL } from "./format";
 import { LINEUPS } from "./lineups";
@@ -35,8 +36,21 @@ const LENGTHS = [
   { tasks: 12, label: "Full", note: "12 tasks, levels 1–12" },
 ] as const;
 
+const MAX_MODELS = 16;
+
+/** The mocked profiles as sources, so the picker has something before the server answers. */
+const MOCK_SOURCES: SourceInfo[] = BOOKING_PROFILES.map((p) => ({
+  id: p.id,
+  label: p.label,
+  kind: p.kind,
+  description: p.description,
+  live: false,
+  available: true,
+}));
+
 export function BookingApp() {
-  const [lineupId, setLineupId] = useState(params.get("lineup") ?? "eight");
+  const [sources, setSources] = useState<SourceInfo[]>(MOCK_SOURCES);
+  const [pick, setPick] = useState<string[]>(() => LINEUPS.find((l) => l.id === params.get("lineup"))?.sources ?? LINEUPS[0].sources);
   const [mode, setMode] = useState<ClockMode>(params.get("clock") === "paused" ? "frozen" : "realtime");
   const [engine, setEngine] = useState<Engine>(params.get("engine") === "browser" ? "browser" : "simulated");
   const [seed, setSeed] = useState(Number(params.get("seed")) || 1);
@@ -56,20 +70,37 @@ export function BookingApp() {
   const hub = useMemo(() => new FrameHub(), []);
   useEffect(() => () => hub.close(), [hub]);
 
-  const lineup = LINEUPS.find((l) => l.id === lineupId) ?? LINEUPS[0];
-  const config: BookingConfig = useMemo(
-    () => ({
-      ...DEFAULT_BOOKING_CONFIG,
-      seed,
-      mode,
-      tasks,
-      agents: lineup.sources.map((sourceId, i) => {
-        const p = bookingProfile(sourceId);
-        return { id: `m${i + 1}`, name: p.label, kind: p.kind, sourceId };
-      }),
-    }),
-    [lineup, mode, seed, tasks],
-  );
+  // The server knows the configured models and whether each one can run.
+  useEffect(() => {
+    let live = true;
+    fetch("/api/booking/sources")
+      .then((r) => r.json())
+      .then((list: SourceInfo[]) => {
+        if (live && Array.isArray(list) && list.length) setSources(list);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const sourceById = (id: string) => sources.find((s) => s.id === id);
+  const agents: BookingAgentSpec[] = pick.map((sourceId, i) => {
+    const s = sourceById(sourceId);
+    return { id: `m${i + 1}`, name: s?.label ?? sourceId, kind: s?.kind ?? "system-one", sourceId };
+  });
+  const hasLive = agents.some((a) => sourceById(a.sourceId)?.live);
+  const note = hasLive
+    ? "Real models run through the server, one Chromium tab each."
+    : (LINEUPS.find((l) => sameLineup(l.sources, pick))?.note ?? "A custom line-up.");
+
+  // A real model needs the server (keys live there, and each model gets a real tab).
+  useEffect(() => {
+    if (hasLive && engine === "simulated") setEngine("browser");
+  }, [hasLive, engine]);
+
+  // Rebuilt every render: the line-up is small, and its sources arrive from the server.
+  const config: BookingConfig = { ...DEFAULT_BOOKING_CONFIG, seed, mode, tasks, agents };
 
   const show = (v: MatchView) => {
     feedRef.current = addToFeed(feedRef.current, prevRef.current, v);
@@ -134,7 +165,7 @@ export function BookingApp() {
       const res = await fetch("/api/booking/runs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sources: lineup.sources, mode, seed, tasks }),
+        body: JSON.stringify({ sources: pick, mode, seed, tasks }),
       });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
@@ -173,7 +204,9 @@ export function BookingApp() {
   const live = !!v?.browser && display === "browser";
 
   if (v && phase === "finished" && showResults)
-    return <Results view={v} history={historyRef.current} series={series} mocked onBack={() => setShowResults(false)} onRunAgain={start} />;
+    return (
+      <Results view={v} history={historyRef.current} series={series} mocked={!hasLive} onBack={() => setShowResults(false)} onRunAgain={start} />
+    );
 
   return (
     <main className="page bk-stage">
@@ -221,20 +254,11 @@ export function BookingApp() {
           )}
           {editable && (
             <>
-              <label className="bk-field">
-                <span>Line-up</span>
-                <select className="field" value={lineupId} title={lineup.note} onChange={(e) => setLineupId(e.target.value)}>
-                  {LINEUPS.map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <ModelPicker sources={sources} pick={pick} onChange={setPick} />
               {/* biome-ignore lint/a11y/useSemanticElements: a segmented control is a row of toggle buttons; a fieldset would draw its own box */}
               <div className="segmented" role="group" aria-label="Engine">
                 {(["simulated", "browser"] as const).map((e) => (
-                  <button key={e} type="button" aria-pressed={engine === e} onClick={() => setEngine(e)}>
+                  <button key={e} type="button" aria-pressed={engine === e} onClick={() => setEngine(e)} disabled={hasLive && e === "simulated"}>
                     {e === "simulated" ? "Simulated" : "Real browser"}
                   </button>
                 ))}
@@ -294,7 +318,7 @@ export function BookingApp() {
       </header>
 
       {error && <p className="bk-error">Couldn't start the run: {error}</p>}
-      {phase === "setup" && <Intro note={lineup.note} count={config.agents.length} />}
+      {phase === "setup" && <Intro note={note} count={config.agents.length} live={hasLive} />}
       {phase === "running" && !v && <p className="bk-dim bk-starting">Launching Chromium, one tab per model…</p>}
       {v && (
         <>
@@ -489,7 +513,51 @@ function Legend() {
   );
 }
 
-function Intro({ note, count }: { note: string; count: number }) {
+/** Two line-ups with the same models in the same order (a preset, not a hand-picked one). */
+function sameLineup(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((id, i) => id === b[i]);
+}
+
+/**
+ * Picks who plays: the configured models first (disabled with their reason when
+ * they can't run), then the mocks and baselines. Ticking a model adds it to the
+ * line-up, up to sixteen, in tick order.
+ */
+function ModelPicker({ sources, pick, onChange }: { sources: SourceInfo[]; pick: string[]; onChange: (ids: string[]) => void }) {
+  const toggle = (id: string) => {
+    if (pick.includes(id)) onChange(pick.filter((x) => x !== id));
+    else if (pick.length < MAX_MODELS) onChange([...pick, id]);
+  };
+  const live = sources.filter((s) => s.live);
+  const mocks = sources.filter((s) => !s.live);
+  return (
+    <details className="bk-picker">
+      <summary title="Who plays">Models ({pick.length})</summary>
+      <div className="bk-picker-list">
+        {live.length > 0 && <h3>Models</h3>}
+        {live.map((s) => (
+          <ModelChoice key={s.id} source={s} on={pick.includes(s.id)} onToggle={toggle} />
+        ))}
+        <h3>Mock models</h3>
+        {mocks.map((s) => (
+          <ModelChoice key={s.id} source={s} on={pick.includes(s.id)} onToggle={toggle} />
+        ))}
+      </div>
+    </details>
+  );
+}
+
+function ModelChoice({ source, on, onToggle }: { source: SourceInfo; on: boolean; onToggle: (id: string) => void }) {
+  return (
+    <label className="bk-picker-item" title={source.available ? source.description : source.reason} data-off={!source.available || undefined}>
+      <input type="checkbox" checked={on} disabled={!source.available} onChange={() => onToggle(source.id)} />
+      <span>{source.label}</span>
+      {!source.available && <em>{source.reason}</em>}
+    </label>
+  );
+}
+
+function Intro({ note, count, live }: { note: string; count: number; live: boolean }) {
   return (
     <section className="bk-intro">
       <p className="bk-kicker">A decision-bench environment</p>
@@ -514,7 +582,9 @@ function Intro({ note, count }: { note: string; count: number }) {
           A booking that breaks the task, or none at all, costs a life. Three lives each. Tasks ask for more seats, in less time, as levels rise.
         </li>
       </ul>
-      <p className="bk-dim">{note} Every model here is mocked.</p>
+      <p className="bk-dim">
+        {note} {live ? "" : "Every model here is mocked."}
+      </p>
     </section>
   );
 }

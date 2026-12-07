@@ -2,6 +2,7 @@ import type { BunRequest } from "bun";
 import booking from "../booking.html";
 import index from "../index.html";
 import { createBookingRun, getBookingRun, validateBookingRequest } from "./booking/run";
+import { bookingSources } from "./booking/sources";
 import { cinemaRoutes } from "./cinema/routes";
 import { config } from "./config";
 import { allowedHosts, protect } from "./guard";
@@ -15,6 +16,7 @@ import { health, listSources, models, refreshHealth } from "./sources";
 //   GET  /booking               the Grab the Seat console
 //   /cinema/:copy               Bench Cinemas, the booking site the models use (one copy per model per task)
 //   POST /api/booking/runs      start a Grab the Seat run with real browser tabs   body: { sources, mode, seed, tasks }
+//   GET  /api/booking/sources   booking mocks and configured models, with availability
 //   GET  /api/booking/runs/:id/events             the run as it happens (server-sent events)
 //   GET  /api/booking/runs/:id/frames             each model's browser tab, live (server-sent events)
 //   POST /api/booking/runs/:id/stop
@@ -46,9 +48,15 @@ const server = Bun.serve({
       "/booking": booking,
       ...cinemaRoutes(hosts),
 
+      "/api/booking/sources": async () => {
+        await refreshHealth();
+        return Response.json(bookingSources());
+      },
+
       "/api/booking/runs": {
         POST: async (req: Request) => {
           try {
+            await refreshHealth(); // a self-hosted model that went away can't start a run
             const run = await createBookingRun(validateBookingRequest(await req.json()), selfUrl);
             return Response.json({ id: run.id }, { status: 201 });
           } catch (err) {

@@ -1,12 +1,14 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { FileSink } from "bun";
-import { BOOKING_PROFILES, bookingAgentsFor, bookingProfile } from "../../src/booking/agents";
 import { BookingMatch } from "../../src/booking/simulation";
 import { type BookingConfig, type BookingEvent, DEFAULT_BOOKING_CONFIG } from "../../src/booking/types";
 import { toView } from "../../src/booking/view";
 import { config } from "../config";
+import type { ModelStore } from "../models/store";
+import { models } from "../sources";
 import { BrowserHarness, type Frame } from "./browser";
+import { bookingAgentFor, bookingSources } from "./sources";
 
 // A Grab the Seat run on the server, with real browser tabs. The game clock is
 // the server's wall clock at 1×. Events go to runs/booking-<id>.jsonl; the
@@ -50,7 +52,10 @@ export class BookingRun {
       this.config.agents.map((a) => a.id),
       { headed, live: true },
     );
-    this.match = new BookingMatch(this.config, bookingAgentsFor(this.config), this.harness);
+    this.match = new BookingMatch(
+      this.config,
+      this.config.agents.map((s) => bookingAgentFor(s, this.config.seed)),
+    );
     this.push(this.match.start());
     this.lastWall = performance.now();
     this.tickTimer = setInterval(() => this.tick(), TICK_MS);
@@ -158,13 +163,12 @@ function runsDir(): string {
   return config.runsDir;
 }
 
-/** Checks a run request from the console. Only the mocked models for now; real models come next. */
-export function validateBookingRequest(input: unknown): BookingConfig {
+/** Checks a run request from the console. Every model it names must be a known, available source. */
+export function validateBookingRequest(input: unknown, store: ModelStore = models): BookingConfig {
   const body = (input ?? {}) as { sources?: unknown; mode?: unknown; seed?: unknown; tasks?: unknown };
   const sources = Array.isArray(body.sources) ? body.sources : [];
   if (sources.length < 1 || sources.length > MAX_MODELS) throw new Error(`A run needs between 1 and ${MAX_MODELS} models.`);
-  const known = new Set(BOOKING_PROFILES.map((p) => p.id));
-  for (const s of sources) if (typeof s !== "string" || !known.has(s)) throw new Error(`Unknown model "${String(s)}".`);
+  const known = new Map(bookingSources(store).map((s) => [s.id, s]));
   const seed = Number.isInteger(body.seed) && (body.seed as number) >= 1 ? (body.seed as number) : 1;
   const tasks =
     Number.isInteger(body.tasks) && (body.tasks as number) >= 1 && (body.tasks as number) <= MAX_TASKS
@@ -176,8 +180,10 @@ export function validateBookingRequest(input: unknown): BookingConfig {
     tasks,
     mode: body.mode === "frozen" ? "frozen" : "realtime",
     agents: (sources as string[]).map((sourceId, i) => {
-      const p = bookingProfile(sourceId);
-      return { id: `m${i + 1}`, name: p.label, kind: p.kind, sourceId };
+      const source = typeof sourceId === "string" ? known.get(sourceId) : undefined;
+      if (!source) throw new Error(`Unknown model "${String(sourceId)}".`);
+      if (!source.available) throw new Error(`Model "${source.label}" is not available: ${source.reason ?? "not available"}.`);
+      return { id: `m${i + 1}`, name: source.label, kind: source.kind, sourceId };
     }),
   };
 }
