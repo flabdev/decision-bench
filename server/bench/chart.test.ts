@@ -41,6 +41,7 @@ function fixture(overrides: Partial<BenchSummary> = {}): BenchSummary {
     seeds: 2,
     frozenPieces: 30,
     realtimeSeconds: 120,
+    tasksPerRun: null,
     deadlines: { maxMs: 19500, minMs: 500 },
     games: { frozen: 2, realtime: 2 },
     totalCostUsd: 2.4216,

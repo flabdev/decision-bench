@@ -85,7 +85,7 @@ const FS = { title: 22, sub: 14, label: 14, axis: 13, row: 15, footer: 13 };
 /** Candidate ticks of the answer-time axis, in ms. */
 const TIME_TICKS = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000];
 /** Display names of environment ids. */
-const ENVIRONMENTS: Record<string, string> = { tetris: "Deadline Tetris" };
+const ENVIRONMENTS: Record<string, string> = { tetris: "Deadline Tetris", booking: "Grab the Seat" };
 
 const HEADINGS: Record<ChartPart, { title: string; sub: string; aria: string }> = {
   choices: {
@@ -315,8 +315,15 @@ function footer(summary: BenchSummary): string[] {
   const clauses = [ENVIRONMENTS[id] ?? summary.environment];
   const live = summary.games.realtime;
   const paused = summary.games.frozen;
-  if (live > 0) clauses.push(`${runs(live, "Live")}${summary.realtimeSeconds === null ? "" : `, up to ${gameLength(summary.realtimeSeconds)} each`}`);
-  if (paused > 0) clauses.push(`${runs(paused, "Paused")}${summary.frozenPieces === null ? "" : `, ${summary.frozenPieces} pieces each`}`);
+  if (id === "booking") {
+    const each = summary.tasksPerRun === null ? "" : `, ${summary.tasksPerRun} tasks each`;
+    if (live > 0) clauses.push(`${runs(live, "Live")}${each}`);
+    if (paused > 0) clauses.push(`${runs(paused, "Paused")}${each}`);
+  } else {
+    if (live > 0)
+      clauses.push(`${runs(live, "Live")}${summary.realtimeSeconds === null ? "" : `, up to ${gameLength(summary.realtimeSeconds)} each`}`);
+    if (paused > 0) clauses.push(`${runs(paused, "Paused")}${summary.frozenPieces === null ? "" : `, ${summary.frozenPieces} pieces each`}`);
+  }
   const left = summary.skipped.length;
   if (left > 0) clauses.push(`${left} unfinished ${left === 1 ? "run" : "runs"} left out`);
   clauses.push("no error bars yet");
