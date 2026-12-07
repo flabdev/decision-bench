@@ -329,7 +329,11 @@ async function play(cfg: BenchConfig, entrants: BenchEntrant[], outDir: string, 
   io.out(`Wrote ${join(outDir, "bench.json")}`);
 
   const logs = outcomes.filter((o) => o.status !== "skipped").map((o) => o.file);
-  if (logs.length > 0) {
+  if (logs.length > 0 && cfg.environment === "booking") {
+    // The stats script reads Tetris logs; a booking bench prints its own table instead.
+    const b = await bookingBench(outDir, { labels: await modelLabels(), kinds: await modelKinds() });
+    io.out(formatBookingTable(b.summary, b.results));
+  } else if (logs.length > 0) {
     const stats = Bun.spawn(["bun", STATS, ...logs], { stdout: "pipe", stderr: "inherit" });
     io.out((await new Response(stats.stdout).text()).trimEnd());
     await stats.exited;
