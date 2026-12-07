@@ -89,7 +89,10 @@ function bookingPlans(cfg: BookingBenchConfig, entrants: BenchEntrant[]): MatchP
             stopWhenOut: cfg.stopWhenFinished,
             agents: agents.map((a) => ({ ...a })),
           },
-          stopShare: cfg.stopWhenFinished,
+          // Booking's own stop rule (stopWhenOut) ends the match after the reveal that
+          // takes enough models out, so the runner must never stop it mid-task: a stop
+          // before that reveal would skip the tasks still to be played.
+          stopShare: 1,
         });
       }
     }
