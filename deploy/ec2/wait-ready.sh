@@ -13,11 +13,31 @@ ID=$(get EC2_INSTANCE_ID)
 [ -n "$ID" ] || { echo "No EC2_INSTANCE_ID in .env; run deploy/ec2/launch.sh first." >&2; exit 1; }
 LIMIT=$(( ${1:-25} * 60 ))
 
-declare -A URL=([laya]=$(get LAYA_BASE_URL) [strands]=$(get STRANDS_BASE_URL))
-declare -A AUTH=([laya]=$(get LAYA_API_KEY) [strands]="")
-declare -A MODEL=([laya]=live-laya [strands]=live-strands)
-declare -A READY=()
-for m in "${!URL[@]}"; do [ -z "${URL[$m]}" ] && unset "URL[$m]"; done
+# Short name → the .env address/key and the models.json id. The December box sets
+# eight addresses; the classic box only two, and the ones left unset are skipped,
+# so the same loop serves both line-ups.
+declare -A BASE=(
+  [laya]=LAYA_BASE_URL [laya05]=LAYA05_BASE_URL
+  [strands]=STRANDS_BASE_URL [strands-e2b]=STRANDS_E2B_BASE_URL
+  [strands-e4b]=STRANDS_E4B_BASE_URL [strands-12b]=STRANDS_12B_BASE_URL
+  [strands-26b]=STRANDS_26B_BASE_URL [strands-31b]=STRANDS_31B_BASE_URL
+)
+declare -A KEYVAR=([laya]=LAYA_API_KEY [laya05]=LAYA05_API_KEY)
+declare -A MODEL=(
+  [laya]=live-laya [laya05]=live-laya-05
+  [strands]=live-strands [strands-e2b]=live-strands-e2b
+  [strands-e4b]=live-strands-e4b [strands-12b]=live-strands-12b
+  [strands-26b]=live-strands-26b [strands-31b]=live-strands-31b
+)
+declare -A URL AUTH READY
+for m in "${!BASE[@]}"; do
+  u=$(get "${BASE[$m]}")
+  [ -z "$u" ] && continue
+  URL[$m]=$u
+  AUTH[$m]=""
+  [ -n "${KEYVAR[$m]:-}" ] && AUTH[$m]=$(get "${KEYVAR[$m]}")
+done
+[ ${#URL[@]} -gt 0 ] || { echo "No model addresses in .env; run deploy/ec2/launch.sh first." >&2; exit 1; }
 
 # A real move, exactly as the arena sends it, for each model.
 body() { bun -e "
