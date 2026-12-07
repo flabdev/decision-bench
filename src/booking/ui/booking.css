@@ -102,6 +102,69 @@
   color: var(--muted);
 }
 
+/* Who plays: a dropdown of models, mocks and baselines. */
+.bk-picker {
+  position: relative;
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
+  color: var(--muted);
+}
+
+.bk-picker > summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 4px 8px;
+  border: 1px solid var(--ink);
+  background: var(--sheet);
+  color: var(--text);
+}
+
+.bk-picker > summary::-webkit-details-marker {
+  display: none;
+}
+
+.bk-picker-list {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  right: 0;
+  max-height: 60vh;
+  overflow-y: auto;
+  min-width: 260px;
+  padding: 6px;
+  border: 1px solid var(--ink);
+  background: var(--sheet);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+}
+
+.bk-picker-list h3 {
+  margin: 6px 6px 4px;
+  font-size: var(--step--1);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.bk-picker-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  cursor: pointer;
+  color: var(--text);
+}
+
+.bk-picker-item[data-off] {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.bk-picker-item em {
+  margin-left: auto;
+  font-style: normal;
+  color: var(--muted);
+}
+
 /* ---------- goal ---------- */
 
 .bk-goal {
