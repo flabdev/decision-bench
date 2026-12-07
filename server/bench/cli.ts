@@ -3,6 +3,7 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import type { Env } from "../models/env";
 import { testModel } from "../sample";
 import { createSource, listSources, models, refreshHealth } from "../sources";
+import { type BookingBench, bookingBench, environmentIn, formatBookingTable } from "./bookingResults";
 import { CHART_PARTS, type ChartPart, renderChart } from "./chart";
 import { type BenchConfig, BenchConfigError, loadBench, parseBench } from "./config";
 import { agentFor, type BenchEntrant, resolveEntrants } from "./entrants";
@@ -169,8 +170,15 @@ async function chart(args: Args, io: Io): Promise<number> {
     return 1;
   }
   let summary: BenchSummary;
+  let booking: BookingBench | null = null;
   try {
-    summary = await summarizeBench(folder, { labels: await modelLabels() });
+    // A booking folder gets the booking summary and the extra table; a Tetris folder (or one whose logs are ambiguous) keeps the old path.
+    if ((await environmentIn(folder)) === "booking") {
+      booking = await bookingBench(folder, { labels: await modelLabels() });
+      summary = booking.summary;
+    } else {
+      summary = await summarizeBench(folder, { labels: await modelLabels() });
+    }
   } catch (err) {
     io.out(err instanceof Error ? err.message : String(err));
     return 1;
@@ -194,6 +202,7 @@ async function chart(args: Args, io: Io): Promise<number> {
   const left = summary.skipped.length;
   if (left > 0) io.out(`Left out ${left} unfinished match log${left === 1 ? "" : "s"}: ${summary.skipped.join(", ")}`);
   for (const m of summary.models) io.out(modelLine(m));
+  if (booking) io.out(`\n${formatBookingTable(summary, booking.results)}`);
   for (const part of CHART_PARTS) io.out(pictureSnippet(relative(process.cwd(), prefix), part));
   return 0;
 }

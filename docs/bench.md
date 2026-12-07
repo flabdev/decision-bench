@@ -216,7 +216,15 @@ bun bench chart runs/bench/<name>
 ```
 
 It writes four files (each chart in light and dark), then prints one line per
-model and a `<picture>` snippet for each chart, ready for the README.
+model and a `<picture>` snippet for each chart, ready for the README. A Grab the
+Seat folder also gets the booking table after those lines (see below).
+
+`chart` reads the environment from the folder's `bench.json`/`settings.json`
+when it names one, and otherwise from the first log's events (a booking log
+carries `task_started`). A folder whose logs come from two environments (a
+Tetris and a booking folder passed together, or a booking folder with a stray
+Tetris log) is refused with `Logs from two environments: <a> and <b>`; it is never
+charted into one mixed picture.
 
 | Flag | Meaning |
 |---|---|
@@ -237,9 +245,9 @@ kind never rests on colour alone. Display names come from `models.json` by model
 id, so a chart of old logs shows today's names.
 
 **Footer.** One line: the environment, the number of Live and Paused runs (with
-the time limit or the pieces per run), any unfinished runs left out, and "no
-error bars yet". If no model has a graded answer, the `choices` chart says so
-instead of drawing marks.
+the time limit or the pieces per run; for Grab the Seat, the tasks per run),
+any unfinished runs left out, and "no error bars yet". If no model has a graded
+answer, the `choices` chart says so instead of drawing marks.
 
 **Unfinished logs.** A match log whose run never finished (its last line is not
 `run_finished`, for example because the run was stopped) is left out, not
@@ -260,6 +268,17 @@ flag:
 bun bench demo
 bun bench chart runs/bench/demo --allow-mock
 ```
+
+**Grab the Seat.** A booking folder draws the same two charts from booking
+numbers: the good-move rate is the share of answers that were the oracle's best
+step (Paused runs when there are any, else Live), the typical answer time is the
+median over every answer, and the `decisions` bar counts each model's steps per
+Live run, split into best steps (on time and correct), other on-time steps and
+too late. The footer reads `Grab the Seat · <n> Live runs, <tasks> tasks each ·
+no error bars yet`. After the chart lines, `chart` prints a booking table: Model,
+Type, Booked (of N), Bad bookings, Points, On time, Correct, Good-move rate,
+Time allowed (median), Typical answer time and Cost. Locked-in numbers are mean
+per run (or a median, where named), the same way the charts average.
 
 **The picture snippets.** After the files are written, `chart` prints one
 `<picture>` element per chart. The dark image is the source for dark mode, and

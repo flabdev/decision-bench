@@ -154,6 +154,8 @@ export type BookingEvent =
       page: Page;
       key?: ActionKey;
       grade?: StepGrade;
+      /** What fooled the model, when the click fell for a trap. */
+      trap?: TrapKind;
       /** Tokens and cost of a real model's answer, for the bench's cost cap and table. Absent on a timeout. */
       usage?: Usage;
       /** The time the model was given for this step: the show's remaining window (Live) or the frozen timeout (Paused). */

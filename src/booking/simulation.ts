@@ -441,6 +441,7 @@ export class BookingMatch implements Match<BookingEvent> {
       page: p.page,
       key: opt?.key,
       grade,
+      trap: status === "ok" ? trap : undefined,
       usage: p.answer?.usage,
       deadlineMs: p.deadlineMs,
       detail: detail && answerDetail ? `${detail}; ${answerDetail}` : (detail ?? answerDetail),
