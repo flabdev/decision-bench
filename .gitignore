@@ -8,6 +8,7 @@ runs/
 .DS_Store
 models.local.json
 .ec2-key.pem
+.ec2-e4b-key.pem
 
 # personal benches stay local
 bench.yaml

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Boot script for the self-hosted decision models. launch.sh fills in the
 # double-underscore placeholders; keys are never committed. Each model runs under
-# systemd with its own CUDA_VISIBLE_DEVICES so large models can share the four GPUs.
+# systemd with its own CUDA_VISIBLE_DEVICES.
 set -euxo pipefail
 exec > >(tee /var/log/jev-setup.log) 2>&1
 
@@ -11,8 +11,9 @@ shutdown -h +__SHUTDOWN_MINUTES__
 curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin sh
 
 unit() { # name, description, workdir, command, environment lines, extra After= units
-  # The extra After= units order GPU 0's four servers: Laya and Strands v1 come up
-  # first, E2B last, so they don't all load their checkpoints at the same instant.
+  # The extra After= units order GPU 0's five servers: Laya and Strands v1 come up
+  # first, then E2B, and E4B last so that E4B is the one that fails if GPU memory
+  # runs out. Otherwise they would all load their checkpoints at the same instant.
   cat > "/etc/systemd/system/$1.service" <<UNIT
 [Unit]
 Description=$2
@@ -63,9 +64,8 @@ Environment=CUDA_VISIBLE_DEVICES=$5" "${7:-}"
 }
 
 if [ "__LINEUP__" = december ]; then
-  # GPU 0 hosts both Laya releases and the small v1 model; E2B shares GPU 0 too. Each
-  # gets a separate process and virtualenv; the v2 servers share the commit-pinned
-  # environment.
+  # All five models share GPU 0, the box's single L40S. Each gets a separate process
+  # and virtualenv; the v2 servers share the commit-pinned environment.
   laya_install /opt/laya __LAYA_VERSION__ & p_laya=$!
   laya_install /opt/laya05 __LAYA05_VERSION__ & p_laya05=$!
   strands_install /opt/strands __STRANDS_COMMIT__ & p_strands=$!
@@ -77,21 +77,26 @@ if [ "__LINEUP__" = december ]; then
   if [ -n "$failed" ]; then echo "SETUP FAILED:$failed"; exit 1; fi
 
   { set +x; } 2>/dev/null # API keys must not appear in the console log.
-  # GPU 0 carries the two small Laya servers, Strands v1 2B and E2B; E2B is ordered
-  # last so the four do not build their checkpoints at once. E4B gets GPU 1 to itself,
-  # and the 12B takes GPUs 2-3 (it exceeds one 44.5 GiB L40S) via --device-map.
+  # GPU 0 carries all five. Laya and Strands v1 start first, then E2B, then E4B, so
+  # the last to load its checkpoint is E4B: if the L40S runs out of memory, it is
+  # E4B that fails (launch the E4B fallback box, LINEUP=december-e4b, if that happens).
   laya_start laya /opt/laya 8000 __LAYA_KEY__ 0 & p_laya=$!
   laya_start laya05 /opt/laya05 8010 __LAYA05_KEY__ 0 & p_laya05=$!
   strands_start strands /opt/strands __STRANDS_MODEL__ 8001 0 "--strict-window" & p_strands=$!
   strands_start strands-e2b /opt/strands-v2 __STRANDS_E2B_MODEL__ 8002 0 "" "laya.service laya05.service strands.service" & p_e2b=$!
-  strands_start strands-e4b /opt/strands-v2 __STRANDS_E4B_MODEL__ 8003 1 "" & p_e4b=$!
-  strands_start strands-12b /opt/strands-v2 __STRANDS_12B_MODEL__ 8004 2,3 "--device-map auto" & p_12b=$!
+  strands_start strands-e4b /opt/strands-v2 __STRANDS_E4B_MODEL__ 8003 0 "" "laya.service laya05.service strands.service strands-e2b.service" & p_e4b=$!
   set -x
   failed=""
-  for pair in "laya:$p_laya" "laya05:$p_laya05" "strands:$p_strands" "strands-e2b:$p_e2b" "strands-e4b:$p_e4b" "strands-12b:$p_12b"; do
+  for pair in "laya:$p_laya" "laya05:$p_laya05" "strands:$p_strands" "strands-e2b:$p_e2b" "strands-e4b:$p_e4b"; do
     wait "${pair#*:}" || failed="$failed ${pair%%:*}"
   done
   if [ -n "$failed" ]; then echo "SETUP FAILED:$failed"; else echo "SETUP DONE"; fi
+elif [ "__LINEUP__" = december-e4b ]; then
+  # The fallback box: just Strands v2 E4B on GPU 0, for when it does not fit next to
+  # the other December models. It shares the v2 commit-pinned environment.
+  strands_install /opt/strands-v2 __STRANDS_V2_COMMIT__
+  strands_start strands-e4b /opt/strands-v2 __STRANDS_E4B_MODEL__ 8003 0 "" & p_e4b=$!
+  wait "$p_e4b" && echo "SETUP DONE" || echo "SETUP FAILED: strands-e4b"
 else
   # Classic g5.xlarge compatibility path, intentionally keeps the old v1 setup.
   pids=()

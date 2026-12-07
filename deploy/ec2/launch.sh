@@ -3,9 +3,10 @@
 # settings into .env. Then run deploy/ec2/wait-ready.sh, which waits for every server,
 # warms them up and reports any setup error. Tear down with teardown.sh.
 #
-#   deploy/ec2/launch.sh [shutdown-minutes]     default 60 (classic), 300 (december)
+#   deploy/ec2/launch.sh [shutdown-minutes]     default 60 (classic), 300 (December)
 #   WITH_LAYA=0 deploy/ec2/launch.sh            classic: Strands Decider only
-#   LINEUP=december deploy/ec2/launch.sh        six December models on one g6e.12xlarge
+#   LINEUP=december deploy/ec2/launch.sh        five models on one g6e.xlarge
+#   LINEUP=december-e4b deploy/ec2/launch.sh    E4B fallback on its own g6e.xlarge
 #   deploy/ec2/launch.sh --dry-run              print the box and its boot script, create nothing
 #
 # LINEUP=classic (default) is the original g5.xlarge (NVIDIA A10G, 24 GB, about
@@ -13,9 +14,10 @@
 # runs in bf16 with Triton kernels, which need an Ampere or newer GPU, so the
 # cheaper T4 (g4dn) only works for Laya.
 #
-# LINEUP=december serves the decent-size open-source line-up on one g6e.12xlarge (4 x
-# L40S 48 GB, about $10.5/hour): two Laya versions and Strands Decider v1 plus E2B, E4B
-# and 12B, each pinned to the GPU(s) it needs (see user-data.sh for the layout).
+# LINEUP=december serves five open-source models on one g6e.xlarge (1 x NVIDIA L40S
+# 48 GB, about $1.9/hour): two Laya versions and Strands Decider v1, E2B and E4B on GPU 0.
+# If E4B runs out of memory next to the others, LINEUP=december-e4b puts it on a second
+# g6e.xlarge of its own. See docs/self-hosting.md for details.
 #
 # For debugging, the box gets a throwaway SSH key (.ec2-key.pem, git-ignored) and
 # port 22 open to your IP only:  ssh -i .ec2-key.pem ubuntu@<ip>  then
@@ -42,13 +44,19 @@ case $LINEUP in
     DEFAULT_MINUTES=60
     ;;
   december)
-    TYPE=${INSTANCE_TYPE:-g6e.12xlarge}
-    DISK=250
-    PORTS="22 8000 8010 8001 8002 8003 8004"
+    TYPE=${INSTANCE_TYPE:-g6e.xlarge}
+    DISK=150
+    PORTS="22 8000 8010 8001 8002 8003"
+    DEFAULT_MINUTES=300
+    ;;
+  december-e4b)
+    TYPE=${INSTANCE_TYPE:-g6e.xlarge}
+    DISK=100
+    PORTS="22 8003"
     DEFAULT_MINUTES=300
     ;;
   *)
-    echo "LINEUP must be classic or december, got '$LINEUP'." >&2
+    echo "LINEUP must be classic, december, or december-e4b, got '$LINEUP'." >&2
     exit 1
     ;;
 esac
@@ -68,8 +76,9 @@ LAYA05_VERSION=${LAYA05_VERSION:-0.5.12}
 # org prefix; models.json's `model` fields stay short, like v1.
 STRANDS_E2B_MODEL=${STRANDS_E2B_MODEL:-StrandsAgents/strands-decider-E2B-gemma4-v2-2611}
 STRANDS_E4B_MODEL=${STRANDS_E4B_MODEL:-StrandsAgents/strands-decider-E4B-gemma4-v2-2611}
-STRANDS_12B_MODEL=${STRANDS_12B_MODEL:-StrandsAgents/strands-decider-12B-gemma4-v2-2611}
 KEY_FILE=.ec2-key.pem
+NAME_SUFFIX=
+if [ "$LINEUP" = december-e4b ]; then KEY_FILE=.ec2-e4b-key.pem; NAME_SUFFIX=e4b; fi
 LAYA_KEY=$(openssl rand -hex 24)
 LAYA05_KEY=$(openssl rand -hex 24)
 
@@ -81,7 +90,6 @@ sed -e "s|__LINEUP__|$LINEUP|" -e "s|__SHUTDOWN_MINUTES__|$MINUTES|" \
   -e "s|__STRANDS_MODEL__|$STRANDS_MODEL|" -e "s|__STRANDS_COMMIT__|$STRANDS_COMMIT|" \
   -e "s|__STRANDS_V2_COMMIT__|$STRANDS_V2_COMMIT|" \
   -e "s|__STRANDS_E2B_MODEL__|$STRANDS_E2B_MODEL|" -e "s|__STRANDS_E4B_MODEL__|$STRANDS_E4B_MODEL|" \
-  -e "s|__STRANDS_12B_MODEL__|$STRANDS_12B_MODEL|" \
   -e "s|__LAYA_VERSION__|$LAYA_VERSION|" -e "s|__LAYA05_VERSION__|$LAYA05_VERSION|" \
   -e "s|__WITH_LAYA__|${WITH_LAYA:-1}|" \
   deploy/ec2/user-data.sh > "$USERDATA"
@@ -95,7 +103,7 @@ if [ "$DRY_RUN" = 1 ]; then
   exit 0
 fi
 
-owner_name
+owner_name "$NAME_SUFFIX"
 TAGS="{Key=Project,Value=decision-bench},{Key=Name,Value=$NAME},{Key=Owner,Value=$OWNER}"
 AMI=$(aws ec2 describe-images --owners amazon \
   --filters 'Name=name,Values=Deep Learning Base OSS Nvidia Driver GPU AMI (Ubuntu 22.04)*' 'Name=state,Values=available' \
@@ -138,25 +146,36 @@ IP=$(aws ec2 describe-instances --instance-ids "$ID" --query 'Reservations[0].In
 GPU=$(aws ec2 describe-instance-types --instance-types "$TYPE" --query 'InstanceTypes[0].GpuInfo.Gpus[0].Name' --output text)
 ENDS=$(date -u -d "+$MINUTES minutes" +%H:%MZ)
 
-# Point the arena at the box (replacing any earlier values). The keys list is shared
-# with teardown.sh, so the two scripts never disagree about what they own.
-sed -i -E "/^($(self_hosted_env_keys | paste -sd'|')|EC2_INSTANCE_ID|EC2_IP|EC2_ENDS_AT)=/d" .env
-{
-  echo "EC2_INSTANCE_ID=$ID"
-  echo "EC2_IP=$IP"
-  echo "EC2_ENDS_AT=$ENDS"
-  if [ "$LINEUP" = december ]; then
-    printf 'LAYA_BASE_URL=http://%s:8000\nLAYA_API_KEY=%s\nLAYA_HOST_NOTE="self-hosted on an %s GPU in %s"\n' "$IP" "$LAYA_KEY" "$GPU" "$AWS_REGION"
-    printf 'LAYA05_BASE_URL=http://%s:8010\nLAYA05_API_KEY=%s\nLAYA05_HOST_NOTE="self-hosted on an %s GPU in %s"\n' "$IP" "$LAYA05_KEY" "$GPU" "$AWS_REGION"
-    printf 'STRANDS_BASE_URL=http://%s:8001\nSTRANDS_HOST_NOTE="self-hosted on an %s GPU in %s"\n' "$IP" "$GPU" "$AWS_REGION"
-    for spec in E2B:8002 E4B:8003 12B:8004; do
-      printf 'STRANDS_%s_BASE_URL=http://%s:%s\n' "${spec%%:*}" "$IP" "${spec##*:}"
-    done
-  else
-    [ "${WITH_LAYA:-1}" = 1 ] && printf 'LAYA_BASE_URL=http://%s:8000\nLAYA_API_KEY=%s\nLAYA_HOST_NOTE="self-hosted on an %s GPU in %s"\n' "$IP" "$LAYA_KEY" "$GPU" "$AWS_REGION"
-    printf 'STRANDS_BASE_URL=http://%s:8001\nSTRANDS_HOST_NOTE="self-hosted on an %s GPU in %s"\n' "$IP" "$GPU" "$AWS_REGION"
-  fi
-} >> .env
+# Point the arena at the box. The fallback owns only its E4B URL and metadata; the
+# main box leaves those alone when a fallback is already recorded in .env.
+if [ "$LINEUP" = december-e4b ]; then
+  sed -i -E "/^($(e4b_ec2_env_keys | paste -sd'|')|STRANDS_E4B_BASE_URL)=/d" .env
+  {
+    echo "EC2_E4B_ID=$ID"
+    echo "EC2_E4B_IP=$IP"
+    echo "EC2_E4B_ENDS_AT=$ENDS"
+    printf 'STRANDS_E4B_BASE_URL=http://%s:8003\n' "$IP"
+  } >> .env
+else
+  sed -i -E "/^($(main_box_env_keys | paste -sd'|'))=/d" .env
+  {
+    echo "EC2_INSTANCE_ID=$ID"
+    echo "EC2_IP=$IP"
+    echo "EC2_ENDS_AT=$ENDS"
+    if [ "$LINEUP" = december ]; then
+      printf 'LAYA_BASE_URL=http://%s:8000\nLAYA_API_KEY=%s\nLAYA_HOST_NOTE="self-hosted on an %s GPU in %s"\n' "$IP" "$LAYA_KEY" "$GPU" "$AWS_REGION"
+      printf 'LAYA05_BASE_URL=http://%s:8010\nLAYA05_API_KEY=%s\nLAYA05_HOST_NOTE="self-hosted on an %s GPU in %s"\n' "$IP" "$LAYA05_KEY" "$GPU" "$AWS_REGION"
+      printf 'STRANDS_BASE_URL=http://%s:8001\nSTRANDS_HOST_NOTE="self-hosted on an %s GPU in %s"\n' "$IP" "$GPU" "$AWS_REGION"
+      printf 'STRANDS_E2B_BASE_URL=http://%s:8002\n' "$IP"
+      # A separate E4B box (if one is running) keeps its address; only point E4B here
+      # when no fallback is recorded.
+      [ -n "$(env_get EC2_E4B_ID)" ] || printf 'STRANDS_E4B_BASE_URL=http://%s:8003\n' "$IP"
+    else
+      [ "${WITH_LAYA:-1}" = 1 ] && printf 'LAYA_BASE_URL=http://%s:8000\nLAYA_API_KEY=%s\nLAYA_HOST_NOTE="self-hosted on an %s GPU in %s"\n' "$IP" "$LAYA_KEY" "$GPU" "$AWS_REGION"
+      printf 'STRANDS_BASE_URL=http://%s:8001\nSTRANDS_HOST_NOTE="self-hosted on an %s GPU in %s"\n' "$IP" "$GPU" "$AWS_REGION"
+    fi
+  } >> .env
+fi
 chmod 600 .env
 echo "Launched $ID ($TYPE, $GPU) at $IP; firewall $SG open to $MY_IP on ports ${PORTS// /, }; deletes itself at $ENDS."
 echo "Next: deploy/ec2/wait-ready.sh"
