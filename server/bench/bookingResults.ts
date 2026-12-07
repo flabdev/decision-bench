@@ -53,9 +53,9 @@ type Decision = Extract<BookingEvent, { t: "decision" }>;
 type TaskFinished = Extract<BookingEvent, { t: "task_finished" }>;
 type RunStarted = Extract<BookingEvent, { t: "run_started" }>;
 
-/** The kind a booking log does not carry: a known mock/baseline's kind, else language (a real model). */
-function profileKind(id: string): AgentKind {
-  return BOOKING_PROFILES.find((p) => p.id === id)?.kind ?? "llm";
+/** The kind a booking log does not carry: a known mock/baseline's kind, else the configured model's, else language. */
+function profileKind(id: string, kinds?: ReadonlyMap<string, string>): AgentKind {
+  return BOOKING_PROFILES.find((p) => p.id === id)?.kind ?? (kinds?.get(id) === "system-one" ? "system-one" : "llm");
 }
 
 /** Booking logs carry no mode of their own; the site task events say it is a Grab the Seat run. */
@@ -141,7 +141,7 @@ export async function bookingBench(dir: string, options: SummarizeOptions = {}):
   for (const m of matches)
     for (const a of m.agents) {
       // A booking run_started carries only the id and name; the kind comes from the mock profiles, or a real model's own file.
-      if (!agents.has(a.id)) agents.set(a.id, profileKind(a.id));
+      if (!agents.has(a.id)) agents.set(a.id, profileKind(a.id, options.kinds));
       if (!labels.has(a.id)) labels.set(a.id, a.name);
     }
 

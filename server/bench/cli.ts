@@ -179,7 +179,7 @@ async function chart(args: Args, io: Io): Promise<number> {
   try {
     // A booking folder gets the booking summary and the extra table; a Tetris folder (or one whose logs are ambiguous) keeps the old path.
     if ((await environmentIn(folder)) === "booking") {
-      booking = await bookingBench(folder, { labels: await modelLabels() });
+      booking = await bookingBench(folder, { labels: await modelLabels(), kinds: await modelKinds() });
       summary = booking.summary;
     } else {
       summary = await summarizeBench(folder, { labels: await modelLabels() });
@@ -234,11 +234,24 @@ async function modelLabels(): Promise<Map<string, string>> {
   return new Map(models.flatMap((m) => (m.label && !m.label.includes("${") ? [[m.id, m.label] as [string, string]] : [])));
 }
 
+/** Each built-in model's kind, from its adapter: decision models are "system-one", the rest "llm". */
+async function modelKinds(): Promise<Map<string, string>> {
+  const file = Bun.file("models.json");
+  if (!(await file.exists())) return new Map();
+  const { models = [] } = (await file.json()) as { models?: { id: string; adapter?: string }[] };
+  return new Map(models.map((m) => [m.id, m.adapter === "decision" ? "system-one" : "llm"] as [string, string]));
+}
+
 /** One line per model: label, good-move rate, median and real-time landed; "—" where there is no data. */
 function modelLine(m: ModelSummary): string {
   const goodMoves = m.goodMoveRate === null ? "—" : `${Math.round(m.goodMoveRate)}%`;
   const median = m.medianMs === null ? "—" : m.medianMs < 1000 ? `${Math.round(m.medianMs)} ms` : `${(m.medianMs / 1000).toFixed(1)} s`;
   const landed = m.realtimeLanded === null ? "—" : Number.isInteger(m.realtimeLanded) ? String(m.realtimeLanded) : m.realtimeLanded.toFixed(1);
+  if (m.realtimeLanded === null && m.live) {
+    // Booking: no pieces, so the line gives the correct live decisions per run instead.
+    const correct = Number.isInteger(m.live.correct) ? String(m.live.correct) : m.live.correct.toFixed(1);
+    return `${m.label}: good moves ${goodMoves}, median ${median}, correct live decisions per run ${correct}`;
+  }
   return `${m.label}: good moves ${goodMoves}, median ${median}, live pieces placed per run ${landed}`;
 }
 

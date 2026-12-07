@@ -94,6 +94,8 @@ const USED = new Set<ArenaEvent["t"]>(["run_started", "spawn", "decision", "lock
 export interface SummarizeOptions {
   /** Display names by sourceId; a model without one keeps the name its log gave it. */
   labels?: ReadonlyMap<string, string>;
+  /** Model kinds by sourceId ("system-one" or "llm"), for logs that don't record them (booking). */
+  kinds?: ReadonlyMap<string, string>;
 }
 
 export async function summarizeBench(dir: string, options: SummarizeOptions = {}): Promise<BenchSummary> {
