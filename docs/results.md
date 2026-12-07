@@ -1,10 +1,93 @@
 # Results
 
-Every result we have published. The raw logs are in [benchmarks/](../benchmarks/README.md), so you can recompute any number here. The README's charts come from the first section.
+Every result we have published. The raw logs are in [benchmarks/](../benchmarks/README.md), so you can recompute any number here. The README's charts come from the first section, the December 2026 runs.
 
+- [December 2026: nine models, two environments](#december-2026-nine-models-two-environments)
 - [Live runs, six models](#live-runs-six-models)
 - [Paused and Live runs, four models](#paused-and-live-runs-four-models)
 - [JevBench: decisions on text](#jevbench-decisions-on-text)
+
+## December 2026: nine models, two environments
+
+Run with `bun bench` on 2026-12-07, on both environments: Deadline Tetris and Grab the Seat, our browser-automation environment. Nine models played each one:
+
+- Jev and Cloudflare Clef through their APIs.
+- GPT-6.1 Sol, Claude Opus 5.5 and Claude Haiku 5.5 through AWS Bedrock (us-east-1).
+- Five self-hosted decision models, all on one NVIDIA L40S in AWS us-east-1: the two new Strands Decider v2 models (E2B and E4B, gemma4, `2611`), plus the October versions of Laya (0.4.8) and Strands Decider (2B v1) for comparison.
+
+Every model played the same seeds. The scripted reference players (the Tetris heuristic, and Grab the Seat's Oracle and Keyword bot) were left out of these results. They aren't models, and each board or browser tab plays on its own, so removing them changes no other model's numbers.
+
+### Deadline Tetris
+
+Each model played 3 Paused runs of 40 pieces and 3 Live runs of up to 2 minutes. A Live run stopped once three quarters of the boards had filled up.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="media/results-2026-12-07-tetris-choices-dark.svg">
+  <img alt="Good-move rate against typical answer time, one mark per model" src="media/results-2026-12-07-tetris-choices-light.svg">
+</picture>
+
+<br>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="media/results-2026-12-07-tetris-decisions-dark.svg">
+  <img alt="Decisions per live run: on time and correct, on time with another move, and too late" src="media/results-2026-12-07-tetris-decisions-light.svg">
+</picture>
+
+| Model | Type | Good-move rate, Paused (higher is better) | Lines in 40 pieces, Paused (higher is better) | On time, Live (higher is better) | Correct, Live (higher is better) | Pieces landed per Live run | Live runs won | Typical answer time (lower is better) | Cost for 6 runs |
+|---|---|---|---|---|---|---|---|---|---|
+| Strands Decider E4B v2 | decision model | 65% | 11.7 | 100% | 60% | 97.0 | 2 of 3 | 302 ms | self-hosted |
+| Jev | decision model | 60% | 7.7 | 100% | 53% | 73.3 | 0 | 257 ms | $0.03 |
+| Cloudflare Clef | decision model | 42% | 6.7 | 99% | 47% | 73.7 | 1 of 3 | 347 ms | $0.13 |
+| Claude Haiku 5.5 | language model | 51% | 11.0 | 97% | 51% | 57.0 | 0 | 1.3 s | $0.08 |
+| Strands Decider E2B v2 | decision model | 27% | 2.7 | 100% | 36% | 39.3 | 0 | 286 ms | self-hosted |
+| GPT-6.1 Sol | language model | 78% | 13.7 | 65% | 45% | 17.7 | 0 | 2.5 s | $0.88 |
+| Claude Opus 5.5 | language model | 71% | 11.3 | 43% | 31% | 7.7 | 0 | 6.8 s | $3.09 |
+| Strands Decider 2B v1 | decision model | 24% | 1.3 | 100% | 15% | 24.7 | 0 | 306 ms | self-hosted |
+| Laya 0.4.8 | decision model | 2% | 0 | 100% | 5% | 20.0 | 0 | 303 ms | self-hosted |
+
+**Strands Decider E4B v2 is the new leader in Live Tetris.** It answers in about 0.3 s, like the other decision models, and chooses almost as well as the language models do when the game waits for them. It landed the most pieces and cleared the most lines, 95 across three runs, well ahead of Jev's 42. It is also a big step up from the October Strands Decider (2B v1).
+
+The language models still choose best when paused (GPT-6.1 Sol 78%, Opus 71%). Live, their answers arrive too late: about a third of GPT's decisions and more than half of Opus's.
+
+### Grab the Seat (browser automation)
+
+Each model drives its own Chromium tab on a small cinema-booking site. It signs in, finds the film, picks seats that match the task, and pays, for 12 tasks per run with 3 lives. It played 2 Paused runs, where the site waits while the model thinks, and 3 Live runs, where showtimes sell out while it thinks. Points: 100 per correct booking, +20 for an aisle seat when asked for, and up to +30 for speed. A wrong booking scores 20 and costs a life.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="media/results-2026-12-07-booking-choices-dark.svg">
+  <img alt="Good-move rate against typical answer time, one mark per model" src="media/results-2026-12-07-booking-choices-light.svg">
+</picture>
+
+<br>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="media/results-2026-12-07-booking-decisions-dark.svg">
+  <img alt="Decisions per live run: on time and correct, on time with another move, and too late" src="media/results-2026-12-07-booking-decisions-light.svg">
+</picture>
+
+| Model | Type | Booked per run (of 12) | Wrong bookings per run | Points per run | On time | Correct | Good-move rate | Typical answer time | Cost for 5 runs |
+|---|---|---|---|---|---|---|---|---|---|
+| GPT-6.1 Sol | language model | 7.8 | 0 | 1042 | 97% | 74% | 100% | 1.6 s | $1.03 |
+| Cloudflare Clef | decision model | 7.2 | 0 | 949 | 99% | 65% | 79% | 335 ms | $0.23 |
+| Strands Decider E4B v2 | decision model | 4.2 | 2.2 | 608 | 100% | 54% | 71% | 317 ms | self-hosted |
+| Claude Opus 5.5 | language model | 4.0 | 0 | 545 | 66% | 61% | 100% | 3.9 s | $2.25 |
+| Jev | decision model | 1.6 | 0.8 | 237 | 100% | 62% | 64% | 268 ms | $0.02 |
+| Claude Haiku 5.5 | language model | 1.2 | 1 | 179 | 96% | 45% | 47% | 1.4 s | $0.08 |
+| Strands Decider E2B v2 | decision model | 0 | 3 | 60 | 100% | 38% | 39% | 283 ms | self-hosted |
+| Laya 0.4.8 | decision model | 0 | 0 | 0 | 100% | 2% | 2% | 251 ms | self-hosted |
+| Strands Decider 2B v1 | decision model | 0 | 0 | 0 | 100% | 0% | 0% | 290 ms | self-hosted |
+
+**GPT-6.1 Sol and Cloudflare Clef book the most.** Clef comes within 10% of GPT's points at a fifth of the answer time and a quarter of the cost. Strands Decider E4B v2 is the best self-hosted model, but more of its bookings are wrong. Laya 0.4.8 and Strands Decider 2B v1 never complete a booking.
+
+Opus's numbers here are lower than its play deserves. During the second Paused run, Bedrock's `us.` route for Opus went down: 88 of its 177 decisions in that run failed with `ServiceUnavailableException`. The Live runs used the `global.` route for the same model.
+
+A [video of a Live run](media/grab-the-seat.mp4) shows the console and opens a few models' browser tabs full-size.
+
+```sh
+bun bench chart benchmarks/2026-12-07/tetris --out docs/media/results-2026-12-07-tetris
+bun bench chart benchmarks/2026-12-07/booking --out docs/media/results-2026-12-07-booking
+bun run stats benchmarks/2026-12-07/tetris/*.jsonl
+```
 
 ## Live runs, six models
 

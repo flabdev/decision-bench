@@ -2,6 +2,26 @@
 
 The raw logs behind the [README](../README.md#results) and the [results page](../docs/results.md), so anyone can check or recompute them.
 
+## 2026-12-07
+
+Two `bun bench` runs of nine models: Jev, Cloudflare Clef, GPT-6.1 Sol, Claude Opus 5.5 and Claude Haiku 5.5 through their APIs (Bedrock in us-east-1 for GPT and Claude), plus Strands Decider E2B v2, Strands Decider E4B v2 (gemma4, `2611`), Laya 0.4.8 and Strands Decider 2B v1, all self-hosted on one NVIDIA L40S in AWS us-east-1.
+
+**`tetris/`**: Deadline Tetris. 3 Paused runs (40 pieces each, `frozen` in the logs) and 3 Live runs (up to 2 minutes each, `realtime`).
+
+**`booking/`**: Grab the Seat, 12 tasks per run, 3 lives, in a real Chromium. 2 Paused runs and 3 Live runs. The Paused and Live runs were two invocations into one folder; `bench.json` lists all five.
+
+The heuristic (Tetris) and the Oracle and Keyword bot (Grab the Seat) played too, as scripted reference players. Their events were taken out of these logs, because they aren't models. Each board or tab plays on its own, so no other model's numbers change.
+
+During the second Paused booking run, Bedrock's `us.` route for Claude Opus 5.5 returned `ServiceUnavailableException`, failing 88 of Opus's 177 decisions there. The Live booking runs and the Tetris runs used the `global.` route for the same model.
+
+```sh
+bun bench chart benchmarks/2026-12-07/tetris --out docs/media/results-2026-12-07-tetris
+bun bench chart benchmarks/2026-12-07/booking --out docs/media/results-2026-12-07-booking
+bun run stats benchmarks/2026-12-07/tetris/*.jsonl
+```
+
+Total cost: $3.62 for Grab the Seat and $4.19 for Tetris in model API calls, plus about $8 for the GPU machine.
+
 ## 2026-10-28
 
 **`bench/`**: a `bun bench run` on Deadline Tetris of Jev, GPT-6.1 Sol, Claude Opus 5.5 and Claude Haiku 5.5, plus the heuristic as a yardstick. 3 Paused runs (40 pieces each, `frozen` in the logs) and 3 Live runs (2 minutes each, `realtime`).

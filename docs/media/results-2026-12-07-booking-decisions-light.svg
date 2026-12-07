@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="546" viewBox="0 0 1000 546" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" role="img" aria-label="Decisions per live run, split into correct and on time, other move, and too late">
+<rect width="1000" height="546" rx="8" fill="#fcfcfb"/>
+<text x="24" y="40" font-size="22" font-weight="600" fill="#0b0b0b">Decisions per run: on time and correct</text>
+<text x="24" y="66" font-size="14" fill="#898781">Green arrived on time, red too late. Time to answer: 75 s at the start, down to 1.8 s.</text>
+<rect x="24" y="89" width="12" height="12" rx="3" fill="#1a7f4b"/>
+<text x="44" y="101" font-size="14" fill="#52514e">On time, correct</text>
+<rect x="195.2" y="89" width="12" height="12" rx="3" fill="#a8dcbc"/>
+<text x="215.2" y="101" font-size="14" fill="#52514e">On time, other move</text>
+<rect x="389.5" y="89" width="12" height="12" rx="3" fill="#d9433f"/>
+<text x="409.5" y="101" font-size="14" fill="#52514e">Too late</text>
+<line x1="188" y1="128" x2="188" y2="504" stroke="#c3c2b7" stroke-width="1"/>
+<text x="170" y="153" font-size="15" text-anchor="end" fill="#0b0b0b">Cloudflare Clef</text>
+<rect x="188.0" y="136" width="277.7" height="24" fill="#1a7f4b"><title>Cloudflare Clef: 90 on time, correct per run (65%)</title></rect>
+<rect x="467.7" y="136" width="143.0" height="24" fill="#a8dcbc"><title>Cloudflare Clef: 46.7 on time, other move per run (34%)</title></rect>
+<rect x="612.8" y="136" width="6.2" height="24" fill="#d9433f"><title>Cloudflare Clef: 2 too late per run (1%)</title></rect>
+<text x="627.0" y="153" font-size="14" fill="#52514e">99% on time · 65% correct · 139 decisions</text>
+<text x="170" y="195" font-size="15" text-anchor="end" fill="#0b0b0b">GPT-6.1 Sol</text>
+<rect x="188.0" y="178" width="253.9" height="24" fill="#1a7f4b"><title>GPT-6.1 Sol: 82.3 on time, correct per run (74%)</title></rect>
+<rect x="443.9" y="178" width="76.7" height="24" fill="#a8dcbc"><title>GPT-6.1 Sol: 25.3 on time, other move per run (23%)</title></rect>
+<rect x="522.6" y="178" width="9.3" height="24" fill="#d9433f"><title>GPT-6.1 Sol: 3 too late per run (3%)</title></rect>
+<text x="540.0" y="195" font-size="14" fill="#52514e">97% on time · 74% correct · 111 decisions</text>
+<text x="170" y="237" font-size="15" text-anchor="end" fill="#0b0b0b">Jev</text>
+<rect x="188.0" y="220" width="154.4" height="24" fill="#1a7f4b"><title>Jev: 50.3 on time, correct per run (62%)</title></rect>
+<rect x="344.4" y="220" width="96.4" height="24" fill="#a8dcbc"><title>Jev: 31 on time, other move per run (38%)</title></rect>
+<text x="448.8" y="237" font-size="14" fill="#52514e">100% on time · 62% correct · 81 decisions</text>
+<text x="170" y="279" font-size="15" text-anchor="end" fill="#0b0b0b">Strands Decider E4B…</text>
+<rect x="188.0" y="262" width="143.0" height="24" fill="#1a7f4b"><title>Strands Decider E4B…: 46.7 on time, correct per run (54%)</title></rect>
+<rect x="333.0" y="262" width="125.4" height="24" fill="#a8dcbc"><title>Strands Decider E4B…: 40.3 on time, other move per run (46%)</title></rect>
+<text x="466.4" y="279" font-size="14" fill="#52514e">100% on time · 54% correct · 87 decisions</text>
+<text x="170" y="321" font-size="15" text-anchor="end" fill="#0b0b0b">Claude Haiku 5.5</text>
+<rect x="188.0" y="304" width="133.7" height="24" fill="#1a7f4b"><title>Claude Haiku 5.5: 43.7 on time, correct per run (45%)</title></rect>
+<rect x="323.7" y="304" width="151.3" height="24" fill="#a8dcbc"><title>Claude Haiku 5.5: 49.3 on time, other move per run (51%)</title></rect>
+<rect x="477.1" y="304" width="13.5" height="24" fill="#d9433f"><title>Claude Haiku 5.5: 4.3 too late per run (4%)</title></rect>
+<text x="498.5" y="321" font-size="14" fill="#52514e">96% on time · 45% correct · 97 decisions</text>
+<text x="170" y="363" font-size="15" text-anchor="end" fill="#0b0b0b">Strands Decider E2B…</text>
+<rect x="188.0" y="346" width="32.2" height="24" fill="#1a7f4b"><title>Strands Decider E2B…: 11 on time, correct per run (38%)</title></rect>
+<rect x="222.2" y="346" width="55.9" height="24" fill="#a8dcbc"><title>Strands Decider E2B…: 18 on time, other move per run (62%)</title></rect>
+<text x="286.1" y="363" font-size="14" fill="#52514e">100% on time · 38% correct · 29 decisions</text>
+<text x="170" y="405" font-size="15" text-anchor="end" fill="#0b0b0b">Claude Opus 5.5</text>
+<rect x="188.0" y="388" width="21.8" height="24" fill="#1a7f4b"><title>Claude Opus 5.5: 7.7 on time, correct per run (61%)</title></rect>
+<rect x="211.8" y="388" width="2.1" height="24" fill="#a8dcbc"><title>Claude Opus 5.5: 0.7 on time, other move per run (5%)</title></rect>
+<rect x="213.9" y="388" width="13.5" height="24" fill="#d9433f"><title>Claude Opus 5.5: 4.3 too late per run (34%)</title></rect>
+<text x="235.4" y="405" font-size="14" fill="#52514e">66% on time · 61% correct · 13 decisions</text>
+<text x="170" y="447" font-size="15" text-anchor="end" fill="#0b0b0b">Laya 0.4.8</text>
+<rect x="188.0" y="430" width="4.2" height="24" fill="#1a7f4b"><title>Laya 0.4.8: 2 on time, correct per run (2%)</title></rect>
+<rect x="194.2" y="430" width="273.5" height="24" fill="#a8dcbc"><title>Laya 0.4.8: 88 on time, other move per run (98%)</title></rect>
+<text x="475.7" y="447" font-size="14" fill="#52514e">100% on time · 2% correct · 90 decisions</text>
+<text x="170" y="489" font-size="15" text-anchor="end" fill="#0b0b0b">Strands Decider 2B …</text>
+<rect x="188.0" y="472" width="279.7" height="24" fill="#a8dcbc"><title>Strands Decider 2B …: 90 on time, other move per run (100%)</title></rect>
+<text x="475.7" y="489" font-size="14" fill="#52514e">100% on time · 0% correct · 90 decisions</text>
+<text x="24" y="528" font-size="13" fill="#898781">Grab the Seat · 3 Live runs, 12 tasks each · 2 Paused runs, 12 tasks each · no error bars yet</text>
+</svg>

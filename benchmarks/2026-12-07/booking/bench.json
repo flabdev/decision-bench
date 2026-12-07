@@ -1,0 +1,84 @@
+{
+  "name": "booking-2026-12",
+  "environment": {
+    "id": "booking",
+    "version": "1"
+  },
+  "createdAt": "2026-12-07T17:28:10.418Z",
+  "gitCommit": "3015bbe453f003634632c19d1ad6ca73983f1f72",
+  "config": {
+    "name": "booking-2026-12",
+    "environment": "booking",
+    "seeds": [
+      1,
+      2,
+      3
+    ],
+    "clocks": [
+      "frozen",
+      "realtime"
+    ],
+    "variants": [
+      "standard"
+    ],
+    "tasks": 12,
+    "lives": 3,
+    "maxSteps": 30,
+    "browser": true,
+    "stopWhenFinished": 0.75,
+    "models": [
+      "live-jev",
+      "live-clef",
+      "live-laya",
+      "live-strands",
+      "live-strands-e2b",
+      "live-strands-e4b",
+      "bedrock-gpt",
+      "bedrock-opus",
+      "bedrock-haiku"
+    ],
+    "maxCostUsd": 40
+  },
+  "matches": [
+    {
+      "key": "standard-frozen-seed1",
+      "file": "benchmarks/2026-12-07/booking/standard-frozen-seed1.jsonl",
+      "stoppedEarly": false,
+      "unfinished": [],
+      "costUsd": 1.5730638059999997,
+      "status": "played"
+    },
+    {
+      "key": "standard-frozen-seed2",
+      "file": "benchmarks/2026-12-07/booking/standard-frozen-seed2.jsonl",
+      "stoppedEarly": false,
+      "unfinished": [],
+      "costUsd": 1.111055756,
+      "status": "played"
+    },
+    {
+      "key": "standard-realtime-seed1",
+      "file": "benchmarks/2026-12-07/booking/standard-realtime-seed1.jsonl",
+      "stoppedEarly": false,
+      "unfinished": [],
+      "costUsd": 0.30793168400000004,
+      "status": "played"
+    },
+    {
+      "key": "standard-realtime-seed2",
+      "file": "benchmarks/2026-12-07/booking/standard-realtime-seed2.jsonl",
+      "stoppedEarly": false,
+      "unfinished": [],
+      "costUsd": 0.2852455640000002,
+      "status": "played"
+    },
+    {
+      "key": "standard-realtime-seed3",
+      "file": "benchmarks/2026-12-07/booking/standard-realtime-seed3.jsonl",
+      "stoppedEarly": false,
+      "unfinished": [],
+      "costUsd": 0.3393155560000001,
+      "status": "played"
+    }
+  ]
+}

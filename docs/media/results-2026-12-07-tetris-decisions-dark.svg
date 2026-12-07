@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="546" viewBox="0 0 1000 546" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" role="img" aria-label="Decisions per live run, split into correct and on time, other move, and too late">
+<rect width="1000" height="546" rx="8" fill="#1a1a19"/>
+<text x="24" y="40" font-size="22" font-weight="600" fill="#f0efec">Decisions per run: on time and correct</text>
+<text x="24" y="66" font-size="14" fill="#898781">Green arrived on time, red too late. Time to answer: 19.5 s at the start, down to 500 ms.</text>
+<rect x="24" y="89" width="12" height="12" rx="3" fill="#3fb36d"/>
+<text x="44" y="101" font-size="14" fill="#c3c2b7">On time, correct</text>
+<rect x="195.2" y="89" width="12" height="12" rx="3" fill="#2a5a40"/>
+<text x="215.2" y="101" font-size="14" fill="#c3c2b7">On time, other move</text>
+<rect x="389.5" y="89" width="12" height="12" rx="3" fill="#f06a64"/>
+<text x="409.5" y="101" font-size="14" fill="#c3c2b7">Too late</text>
+<line x1="188" y1="128" x2="188" y2="504" stroke="#383835" stroke-width="1"/>
+<text x="170" y="153" font-size="15" text-anchor="end" fill="#f0efec">Strands Decider E4B…</text>
+<rect x="188.0" y="136" width="257.2" height="24" fill="#3fb36d"><title>Strands Decider E4B…: 58.3 on time, correct per run (60%)</title></rect>
+<rect x="447.2" y="136" width="171.8" height="24" fill="#2a5a40"><title>Strands Decider E4B…: 38.7 on time, other move per run (40%)</title></rect>
+<text x="627.0" y="153" font-size="14" fill="#c3c2b7">100% on time · 60% correct · 97 decisions</text>
+<text x="170" y="195" font-size="15" text-anchor="end" fill="#f0efec">Jev</text>
+<rect x="188.0" y="178" width="169.8" height="24" fill="#3fb36d"><title>Jev: 38.7 on time, correct per run (53%)</title></rect>
+<rect x="359.8" y="178" width="154.0" height="24" fill="#2a5a40"><title>Jev: 34.7 on time, other move per run (47%)</title></rect>
+<text x="521.8" y="195" font-size="14" fill="#c3c2b7">100% on time · 53% correct · 73 decisions</text>
+<text x="170" y="237" font-size="15" text-anchor="end" fill="#f0efec">Cloudflare Clef</text>
+<rect x="188.0" y="220" width="153.5" height="24" fill="#3fb36d"><title>Cloudflare Clef: 35 on time, correct per run (47%)</title></rect>
+<rect x="343.5" y="220" width="169.8" height="24" fill="#2a5a40"><title>Cloudflare Clef: 38.7 on time, other move per run (52%)</title></rect>
+<rect x="515.3" y="220" width="3.0" height="24" fill="#f06a64"><title>Cloudflare Clef: 0.7 too late per run (1%)</title></rect>
+<text x="526.3" y="237" font-size="14" fill="#c3c2b7">99% on time · 47% correct · 74 decisions</text>
+<text x="170" y="279" font-size="15" text-anchor="end" fill="#f0efec">Claude Haiku 5.5</text>
+<rect x="188.0" y="262" width="129.8" height="24" fill="#3fb36d"><title>Claude Haiku 5.5: 29.7 on time, correct per run (51%)</title></rect>
+<rect x="319.8" y="262" width="119.5" height="24" fill="#2a5a40"><title>Claude Haiku 5.5: 27.3 on time, other move per run (47%)</title></rect>
+<rect x="441.3" y="262" width="7.4" height="24" fill="#f06a64"><title>Claude Haiku 5.5: 1.7 too late per run (3%)</title></rect>
+<text x="456.7" y="279" font-size="14" fill="#c3c2b7">97% on time · 51% correct · 59 decisions</text>
+<text x="170" y="321" font-size="15" text-anchor="end" fill="#f0efec">Strands Decider E2B…</text>
+<rect x="188.0" y="304" width="61.7" height="24" fill="#3fb36d"><title>Strands Decider E2B…: 14.3 on time, correct per run (36%)</title></rect>
+<rect x="251.7" y="304" width="111.1" height="24" fill="#2a5a40"><title>Strands Decider E2B…: 25 on time, other move per run (64%)</title></rect>
+<text x="370.8" y="321" font-size="14" fill="#c3c2b7">100% on time · 36% correct · 39 decisions</text>
+<text x="170" y="363" font-size="15" text-anchor="end" fill="#f0efec">GPT-6.1 Sol</text>
+<rect x="188.0" y="346" width="52.8" height="24" fill="#3fb36d"><title>GPT-6.1 Sol: 12.3 on time, correct per run (45%)</title></rect>
+<rect x="242.8" y="346" width="21.7" height="24" fill="#2a5a40"><title>GPT-6.1 Sol: 5.3 on time, other move per run (20%)</title></rect>
+<rect x="266.5" y="346" width="43.0" height="24" fill="#f06a64"><title>GPT-6.1 Sol: 9.7 too late per run (35%)</title></rect>
+<text x="317.5" y="363" font-size="14" fill="#c3c2b7">65% on time · 45% correct · 27 decisions</text>
+<text x="170" y="405" font-size="15" text-anchor="end" fill="#f0efec">Claude Opus 5.5</text>
+<rect x="188.0" y="388" width="23.2" height="24" fill="#3fb36d"><title>Claude Opus 5.5: 5.7 on time, correct per run (31%)</title></rect>
+<rect x="213.2" y="388" width="6.9" height="24" fill="#2a5a40"><title>Claude Opus 5.5: 2 on time, other move per run (11%)</title></rect>
+<rect x="222.1" y="388" width="45.9" height="24" fill="#f06a64"><title>Claude Opus 5.5: 10.3 too late per run (57%)</title></rect>
+<text x="276.0" y="405" font-size="14" fill="#c3c2b7">43% on time · 31% correct · 18 decisions</text>
+<text x="170" y="447" font-size="15" text-anchor="end" fill="#f0efec">Strands Decider 2B …</text>
+<rect x="188.0" y="430" width="14.3" height="24" fill="#3fb36d"><title>Strands Decider 2B …: 3.7 on time, correct per run (15%)</title></rect>
+<rect x="204.3" y="430" width="93.3" height="24" fill="#2a5a40"><title>Strands Decider 2B …: 21 on time, other move per run (85%)</title></rect>
+<text x="305.6" y="447" font-size="14" fill="#c3c2b7">100% on time · 15% correct · 25 decisions</text>
+<text x="170" y="489" font-size="15" text-anchor="end" fill="#f0efec">Laya 0.4.8</text>
+<rect x="188.0" y="472" width="2.4" height="24" fill="#3fb36d"><title>Laya 0.4.8: 1 on time, correct per run (5%)</title></rect>
+<rect x="192.4" y="472" width="84.4" height="24" fill="#2a5a40"><title>Laya 0.4.8: 19 on time, other move per run (95%)</title></rect>
+<text x="284.9" y="489" font-size="14" fill="#c3c2b7">100% on time · 5% correct · 20 decisions</text>
+<text x="24" y="528" font-size="13" fill="#898781">Deadline Tetris · 3 Live runs, up to 2 minutes each · 3 Paused runs, 40 pieces each · no error bars yet</text>
+</svg>
