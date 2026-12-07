@@ -23,7 +23,7 @@
     },
     {
       "id": "live-laya",
-      "label": "Laya",
+      "label": "Laya 0.4.8",
       "adapter": "decision",
       "description": "Open-source decision model laya typed-decisions, ${LAYA_HOST_NOTE:-self-hosted}",
       "baseUrl": "${LAYA_BASE_URL}",
@@ -34,13 +34,70 @@
       "extraBody": { "max_len": 4096, "head_max_len": 2048 }
     },
     {
-      "id": "live-strands",
-      "label": "Strands Decider",
+      "id": "live-laya-05",
+      "label": "Laya 0.5.12",
       "adapter": "decision",
-      "description": "Open-weight decision model AWS Strands Decider 2B (strands-decider-2B-qwen3.5-v1-2610), ${STRANDS_HOST_NOTE:-self-hosted}",
+      "description": "Open-source decision model laya typed-decisions, ${LAYA_HOST_NOTE:-self-hosted}",
+      "baseUrl": "${LAYA05_BASE_URL}",
+      "model": "typed-decisions",
+      "apiKey": "${LAYA05_API_KEY:-}",
+      "healthCheck": "/health",
+      "rotations": 4,
+      "extraBody": { "max_len": 4096, "head_max_len": 2048 }
+    },
+    {
+      "id": "live-strands",
+      "label": "Strands Decider 2B v1",
+      "adapter": "decision",
+      "description": "Open-weight decision model AWS Strands Decider 2B v1, ${STRANDS_HOST_NOTE:-self-hosted}",
       "baseUrl": "${STRANDS_BASE_URL}",
       "healthCheck": "/health",
       "model": "strands-decider-2B-qwen3.5-v1-2610"
+    },
+    {
+      "id": "live-strands-e2b",
+      "label": "Strands Decider E2B v2",
+      "adapter": "decision",
+      "description": "Open-weight decision model AWS Strands Decider E2B v2, ${STRANDS_HOST_NOTE:-self-hosted}",
+      "baseUrl": "${STRANDS_E2B_BASE_URL}",
+      "healthCheck": "/health",
+      "model": "strands-decider-E2B-gemma4-v2-2611"
+    },
+    {
+      "id": "live-strands-e4b",
+      "label": "Strands Decider E4B v2",
+      "adapter": "decision",
+      "description": "Open-weight decision model AWS Strands Decider E4B v2, ${STRANDS_HOST_NOTE:-self-hosted}",
+      "baseUrl": "${STRANDS_E4B_BASE_URL}",
+      "healthCheck": "/health",
+      "model": "strands-decider-E4B-gemma4-v2-2611"
+    },
+    {
+      "id": "live-strands-12b",
+      "label": "Strands Decider 12B v2",
+      "adapter": "decision",
+      "description": "Open-weight decision model AWS Strands Decider 12B v2, ${STRANDS_HOST_NOTE:-self-hosted}",
+      "baseUrl": "${STRANDS_12B_BASE_URL}",
+      "healthCheck": "/health",
+      "model": "strands-decider-12B-gemma4-v2-2611"
+    },
+    {
+      "id": "live-strands-26b",
+      "label": "Strands Decider 26B-A4B v2",
+      "adapter": "decision",
+      "description": "Open-weight decision model AWS Strands Decider 26B-A4B v2, ${STRANDS_HOST_NOTE:-self-hosted}",
+      "baseUrl": "${STRANDS_26B_BASE_URL}",
+      "healthCheck": "/health",
+      "model": "strands-decider-26B-A4B-gemma4-v2-2611"
+    },
+    {
+      "id": "live-strands-31b",
+      "label": "Strands Decider 31B v2",
+      "adapter": "decision",
+      "description": "Open-weight decision model AWS Strands Decider 31B v2, ${STRANDS_HOST_NOTE:-self-hosted}",
+      "baseUrl": "${STRANDS_31B_BASE_URL}",
+      "healthCheck": "/health",
+      "model": "strands-decider-31B-gemma4-v2-2611"
     },
     {
       "id": "live-llm",

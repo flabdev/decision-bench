@@ -149,8 +149,55 @@ describe("ModelStore", () => {
 describe("models.json", () => {
   test("every built-in model is valid and ids are unique", () => {
     const store = new ModelStore({ ...opts, presetsPath: "models.json", env: {} });
-    const ids = store.list().map((m) => m.id);
+    const models = store.list();
+    const ids = models.map((m) => m.id);
     expect(ids).toContain("live-jev");
     expect(new Set(ids).size).toBe(ids.length);
+    expect(models.filter((m) => m.id.startsWith("live-laya") || m.id.startsWith("live-strands"))).toMatchObject([
+      { id: "live-laya", label: "Laya 0.4.8", available: false, reason: "Set LAYA_BASE_URL in .env", settings: { healthCheck: "/health" } },
+      { id: "live-laya-05", label: "Laya 0.5.12", available: false, reason: "Set LAYA05_BASE_URL in .env", settings: { healthCheck: "/health" } },
+      {
+        id: "live-strands",
+        label: "Strands Decider 2B v1",
+        available: false,
+        reason: "Set STRANDS_BASE_URL in .env",
+        settings: { healthCheck: "/health" },
+      },
+      {
+        id: "live-strands-e2b",
+        label: "Strands Decider E2B v2",
+        available: false,
+        reason: "Set STRANDS_E2B_BASE_URL in .env",
+        settings: { healthCheck: "/health" },
+      },
+      {
+        id: "live-strands-e4b",
+        label: "Strands Decider E4B v2",
+        available: false,
+        reason: "Set STRANDS_E4B_BASE_URL in .env",
+        settings: { healthCheck: "/health" },
+      },
+      {
+        id: "live-strands-12b",
+        label: "Strands Decider 12B v2",
+        available: false,
+        reason: "Set STRANDS_12B_BASE_URL in .env",
+        settings: { healthCheck: "/health" },
+      },
+      {
+        id: "live-strands-26b",
+        label: "Strands Decider 26B-A4B v2",
+        available: false,
+        reason: "Set STRANDS_26B_BASE_URL in .env",
+        settings: { healthCheck: "/health" },
+      },
+      {
+        id: "live-strands-31b",
+        label: "Strands Decider 31B v2",
+        available: false,
+        reason: "Set STRANDS_31B_BASE_URL in .env",
+        settings: { healthCheck: "/health" },
+      },
+    ]);
   });
 });

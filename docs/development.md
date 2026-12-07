@@ -41,7 +41,7 @@ src/arena/              Tetris as an environment
   replayBackend.ts      replays and JSONL import/export
 src/mock/               mock profiles and the in-browser mock backend
 src/ui/                 React + canvas UI, theme, store; ModelsPanel.tsx and ModelForm.tsx
-deploy/ec2/             a short-lived GPU box serving Laya and Strands Decider (common.sh is shared by the scripts)
+deploy/ec2/             a short-lived GPU box serving the self-hosted decision models (common.sh is shared by the scripts; LINEUP=december runs the whole line-up)
 benchmarks/             the published benchmark data (game logs and JevBench results), by date
 scripts/                stats.ts, smoke.ts, position-bias.ts (shuffle test), fake-providers.ts
 docs/                   how it works, findings, results, bench, models, configuration, self-hosting, API,
