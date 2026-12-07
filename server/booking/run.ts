@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { FileSink } from "bun";
-import { BookingMatch } from "../../src/booking/simulation";
+import { type BookingHarness, BookingMatch } from "../../src/booking/simulation";
 import { type BookingConfig, type BookingEvent, DEFAULT_BOOKING_CONFIG } from "../../src/booking/types";
 import { toView } from "../../src/booking/view";
 import { config } from "../config";
@@ -52,10 +52,7 @@ export class BookingRun {
       this.config.agents.map((a) => a.id),
       { headed, live: true },
     );
-    this.match = new BookingMatch(
-      this.config,
-      this.config.agents.map((s) => bookingAgentFor(s, this.config.seed)),
-    );
+    this.match = bookingMatchFor(this.config, this.harness);
     this.push(this.match.start());
     this.lastWall = performance.now();
     this.tickTimer = setInterval(() => this.tick(), TICK_MS);
@@ -156,6 +153,15 @@ function broadcast(clients: Set<ReadableStreamDefaultController<Uint8Array>>, me
       clients.delete(c);
     }
   }
+}
+
+/** The match a server run plays: one agent per model, every page read and clicked through `harness`. */
+export function bookingMatchFor(cfg: BookingConfig, harness: BookingHarness): BookingMatch {
+  return new BookingMatch(
+    cfg,
+    cfg.agents.map((s) => bookingAgentFor(s, cfg.seed)),
+    harness,
+  );
 }
 
 function runsDir(): string {
