@@ -73,15 +73,6 @@
       "model": "strands-decider-E4B-gemma4-v2-2611"
     },
     {
-      "id": "live-strands-12b",
-      "label": "Strands Decider 12B v2",
-      "adapter": "decision",
-      "description": "Open-weight decision model AWS Strands Decider 12B v2, ${STRANDS_HOST_NOTE:-self-hosted}",
-      "baseUrl": "${STRANDS_12B_BASE_URL}",
-      "healthCheck": "/health",
-      "model": "strands-decider-12B-gemma4-v2-2611"
-    },
-    {
       "id": "live-llm",
       "label": "${LLM_LABEL:-${LLM_MODEL:-Chat model}}",
       "adapter": "completion",

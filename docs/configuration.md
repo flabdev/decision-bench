@@ -39,7 +39,6 @@ adapter) is in **[docs/models.md](models.md)**.
 | `live-strands` | AWS Strands Decider 2B v1, self-hosted (`strands-decider serve`) | Decision | `STRANDS_BASE_URL` |
 | `live-strands-e2b` | Strands Decider E2B v2 (gemma4) | Decision | `STRANDS_E2B_BASE_URL` |
 | `live-strands-e4b` | Strands Decider E4B v2 (gemma4) | Decision | `STRANDS_E4B_BASE_URL` |
-| `live-strands-12b` | Strands Decider 12B v2 (gemma4) | Decision | `STRANDS_12B_BASE_URL` |
 | `live-llm` | any OpenAI-compatible chat model | Completion | `LLM_MODEL`, `LLM_API_KEY` (`LLM_BASE_URL`, `LLM_LABEL` optional) |
 | `bedrock-gpt` | GPT-6.1 Sol | Bedrock | AWS credentials |
 | `bedrock-opus` | Claude Opus 5.5 | Bedrock | AWS credentials |
