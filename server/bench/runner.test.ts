@@ -2,12 +2,14 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ArenaEvent, TetrisAgent } from "../../src/arena/types";
+import type { ArenaEvent, RunConfig, TetrisAgent } from "../../src/arena/types";
+import type { SiteCopy } from "../../src/booking/site";
 import { mockSourceFor } from "../../src/mock/mockSource";
-import { parseBench } from "./config";
+import { type BookingBenchConfig, parseBench } from "./config";
 import type { BenchEntrant } from "./entrants";
-import { type MatchPlan, planMatches } from "./plan";
+import { type BookingMatchPlan, type MatchPlan, planMatches } from "./plan";
 import { type MatchOutcome, outcomeOf, quorum, ResumeMismatchError, type RunOptions, runMatches, writeManifest } from "./runner";
+import type { RunnerHarness } from "./runner";
 
 const entrant = (id: string, label: string, kind: BenchEntrant["kind"]): BenchEntrant => ({ id, label, kind, live: false });
 const MOCKS = [
@@ -18,8 +20,15 @@ const MOCKS = [
 ];
 const NEVER: TetrisAgent = { request() {} };
 
+/** The Tetris config of a plan; the booking helpers below never see a booking plan. */
+function tetrisConfig(plan: MatchPlan): RunConfig {
+  if (plan.environment !== "tetris") throw new Error("expected a tetris plan");
+  return plan.config;
+}
+
 function mockAgents(plan: MatchPlan) {
-  return plan.config.agents.map((spec) => mockSourceFor(plan.config, spec));
+  const cfg = tetrisConfig(plan);
+  return cfg.agents.map((spec) => mockSourceFor(cfg, spec));
 }
 
 function tempDir(): string {
@@ -35,6 +44,28 @@ function readEvents(file: string): ArenaEvent[] {
 
 function fastOpts(outDir: string, overrides: Partial<RunOptions> = {}): RunOptions {
   return { outDir, agentsFor: mockAgents, pace: "fast", stopWhenFinished: 0.75, ...overrides };
+}
+
+/** A harness that carries clicks out on the site directly (headless), except for the calls the test fails. */
+function directHarness(failAfterActs = Number.POSITIVE_INFINITY): RunnerHarness {
+  let acts = 0;
+  return {
+    async open() {},
+    async perceive(_id: string, site: SiteCopy) {
+      return { text: site.observation(), options: site.options() };
+    },
+    async act(_id: string, site: SiteCopy, key) {
+      if (++acts > failAfterActs) throw new Error("the tab closed");
+      if (!site.options().some((o) => o.key === key)) return "late";
+      site.apply(key);
+      return "ok";
+    },
+  };
+}
+
+/** The booking plans out of a union, narrowed so the booking fields are readable. */
+function bookingPlans(plans: MatchPlan[]): BookingMatchPlan[] {
+  return plans.filter((p): p is BookingMatchPlan => p.environment === "booking");
 }
 
 describe("planMatches", () => {
@@ -92,6 +123,108 @@ describe("planMatches", () => {
   test("sprint40 sets the line target to 40", () => {
     const sprint = parseBench({ name: "t", tetris: { goal: "sprint40" }, models: ["jev"] });
     expect(planMatches(sprint, MOCKS)[0].config.targetLines).toBe(40);
+  });
+
+  test("plans booking matches with the standard key and booking config", () => {
+    const cfg = parseBench({
+      name: "booking",
+      environment: "booking",
+      seeds: [2],
+      clocks: ["frozen", "realtime"],
+      booking: { tasks: 3, lives: 2, maxSteps: 10, browser: false },
+      limits: { stopWhenFinished: 0.5 },
+      models: ["bk-oracle"],
+    });
+    const plans = planMatches(cfg, [entrant("bk-oracle", "Oracle", "baseline")]);
+    expect(plans.map((p) => p.key)).toEqual(["standard-frozen-seed2", "standard-realtime-seed2"]);
+    expect(plans.map((p) => p.environment)).toEqual(["booking", "booking"]);
+    const [frozen, realtime] = bookingPlans(plans);
+    expect(frozen.config).toMatchObject({ seed: 2, mode: "frozen", tasks: 3, lives: 2, maxSteps: 10, stopWhenOut: 0.5 });
+    expect(frozen.config.agents).toEqual([{ id: "bk-oracle", name: "Oracle", kind: "baseline", sourceId: "bk-oracle" }]);
+    expect([frozen.stopShare, realtime.stopShare]).toEqual([0.5, 0.5]);
+  });
+});
+
+describe("booking benches", () => {
+  const bookingCfg = (over: Partial<BookingBenchConfig> = {}): BookingBenchConfig => ({
+    ...parseBench({ name: "bk", environment: "booking", booking: { tasks: 2, browser: false }, models: ["bk-oracle"] }),
+    ...over,
+  });
+  const BOOKING_MOCKS = [entrant("bk-oracle", "Oracle", "baseline"), entrant("bk-keyword", "Keyword bot", "baseline")];
+  /** The booking settings recorded in settings.json, so a resume can compare them. */
+  const settings = { tasks: 2, lives: 3, maxSteps: 30, browser: false };
+
+  test("plays a mock booking bench headless and writes one log per match", async () => {
+    const outDir = tempDir();
+    const cfg = bookingCfg({ seeds: [1, 2], clocks: ["frozen", "realtime"] });
+    const plans = planMatches(cfg, BOOKING_MOCKS);
+    expect(plans.map((p) => p.key)).toEqual([
+      "standard-frozen-seed1",
+      "standard-realtime-seed1",
+      "standard-frozen-seed2",
+      "standard-realtime-seed2",
+    ]);
+    const outcomes = await runMatches(plans, fastOpts(outDir, { booking: settings }));
+    expect(outcomes.map((o) => o.status)).toEqual(["played", "played", "played", "played"]);
+    for (const plan of plans) {
+      const events = readEvents(join(outDir, `${plan.key}.jsonl`));
+      expect(events[events.length - 1].t).toBe("run_finished");
+    }
+    await writeManifest(outDir, cfg, outcomes);
+    expect(JSON.parse(readFileSync(join(outDir, "bench.json"), "utf8")).environment.id).toBe("booking");
+  }, 30_000);
+
+  test("records the booking settings, and refuses to resume a booking folder with other settings", async () => {
+    const outDir = tempDir();
+    const plans = planMatches(bookingCfg({ seeds: [1], clocks: ["frozen"] }), BOOKING_MOCKS);
+    await runMatches(plans, fastOpts(outDir, { booking: settings }));
+    const saved = JSON.parse(readFileSync(join(outDir, "settings.json"), "utf8"));
+    expect(saved).toEqual({ stopWhenFinished: 0.75, environment: { id: "booking", version: "1" }, booking: settings });
+
+    const err = await runMatches(plans, fastOpts(outDir, { booking: { ...settings, tasks: 3 } })).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ResumeMismatchError);
+    expect((err as Error).message).toBe(`${outDir} was run with booking tasks 2; use --out <new folder> or delete it`);
+  }, 30_000);
+
+  test("a harness failure leaves an unfinished log, and a second run plays it again", async () => {
+    const outDir = tempDir();
+    const plans = planMatches(bookingCfg({ seeds: [1, 2], clocks: ["frozen"] }), BOOKING_MOCKS);
+    // The first match's browser stops after three clicks; every later match gets a working one.
+    let matches = 0;
+    const opts = fastOpts(outDir, {
+      pace: "wall",
+      browser: true,
+      booking: settings,
+      harnessFor: async () => directHarness(++matches === 1 ? 3 : Number.POSITIVE_INFINITY),
+    });
+    const first = await runMatches(plans, opts);
+    expect(first.map((o) => o.status)).toEqual(["played", "played"]);
+    const failed = readEvents(first[0].file);
+    expect(failed.some((e) => e.t === "run_finished")).toBe(false);
+    expect(readEvents(first[1].file).at(-1)?.t).toBe("run_finished");
+
+    // A second run replays the match with no run_finished, and resumes the finished one.
+    const second = await runMatches(plans, opts);
+    expect(second.map((o) => o.status)).toEqual(["played", "resumed"]);
+  }, 30_000);
+
+  test("a booking bench's manifest keeps its own settings, not a tetris section", async () => {
+    const outDir = join(tempDir(), "out");
+    const cfg = bookingCfg({ seeds: [1], clocks: ["frozen"] });
+    const outcomes = await runMatches(planMatches(cfg, BOOKING_MOCKS), fastOpts(outDir, { booking: settings }));
+    await writeManifest(outDir, cfg, outcomes);
+    const manifest = JSON.parse(readFileSync(join(outDir, "bench.json"), "utf8"));
+    expect(manifest.environment).toEqual({ id: "booking", version: "1" });
+    expect(manifest.config.tasks).toBe(2);
+  }, 30_000);
+
+  test("refuses to resume a tetris folder as a booking bench", async () => {
+    const outDir = tempDir();
+    await runMatches(planMatches(parseBench({ name: "t", seeds: [1], clocks: ["frozen"], tetris: { maxPieces: 20 }, models: ["jev"] }), MOCKS), fastOpts(outDir));
+    const plans = planMatches(bookingCfg({ seeds: [1], clocks: ["frozen"] }), BOOKING_MOCKS);
+    const err = await runMatches(plans, fastOpts(outDir, { booking: settings })).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ResumeMismatchError);
+    expect((err as Error).message).toBe(`${outDir} was run with the tetris environment; use --out <new folder> or delete it`);
   });
 });
 

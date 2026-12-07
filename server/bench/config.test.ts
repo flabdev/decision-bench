@@ -98,9 +98,11 @@ describe("models", () => {
     expect(fieldOf(() => parseBench({ name: "a", models: ["jev", "jev"] }))).toBe("models[1]");
   });
 
-  test("thirteen models are refused", () => {
-    const models = Array.from({ length: 13 }, (_, i) => `m${i}`);
-    expect(fieldOf(() => parseBench({ name: "a", models }))).toBe("models");
+  test("accepts 16 models, refuses 17", () => {
+    const sixteen = Array.from({ length: 16 }, (_, i) => `m${i}`);
+    expect(parseBench({ name: "a", models: sixteen }).models).toHaveLength(16);
+    const seventeen = Array.from({ length: 17 }, (_, i) => `m${i}`);
+    expect(fieldOf(() => parseBench({ name: "a", models: seventeen }))).toBe("models");
   });
 
   test("an empty list is refused", () => {
@@ -161,6 +163,67 @@ describe("limits and tetris settings", () => {
 function parseFailure(field: string): string {
   return new BenchConfigError(field, "must be an ${ENV} placeholder; put the key itself in .env").message;
 }
+
+describe("booking benches", () => {
+  test("reads a booking bench with defaults", () => {
+    const c = parseBench({ name: "a", environment: "booking", models: ["bk-oracle"] });
+    expect(c.environment).toBe("booking");
+    expect(c.seeds).toEqual([1, 2, 3, 4, 5]);
+    expect(c.clocks).toEqual(["frozen", "realtime"]);
+    expect(c.variants).toEqual(["standard"]);
+    expect(c.tasks).toBe(12);
+    expect(c.lives).toBe(3);
+    expect(c.maxSteps).toBe(30);
+    expect(c.browser).toBe(true);
+    expect(c.stopWhenFinished).toBe(0.75);
+    expect(c.maxCostUsd).toBeUndefined();
+    expect(c.models).toEqual(["bk-oracle"]);
+  });
+
+  test("reads the booking section, and limits stay shared", () => {
+    const c = parseBench({
+      name: "a",
+      environment: "booking",
+      booking: { tasks: 3, lives: 2, maxSteps: 10, browser: false },
+      limits: { stopWhenFinished: 0.5, maxCostUsd: 5 },
+      models: ["bk-oracle"],
+    });
+    expect([c.tasks, c.lives, c.maxSteps, c.browser]).toEqual([3, 2, 10, false]);
+    expect(c.stopWhenFinished).toBe(0.5);
+    expect(c.maxCostUsd).toBe(5);
+  });
+
+  test("checks every booking field", () => {
+    const at = (booking: Record<string, unknown>) => fieldOf(() => parseBench({ name: "a", environment: "booking", booking, models: ["bk-oracle"] }));
+    expect(at({ tasks: 0 })).toBe("booking.tasks");
+    expect(at({ tasks: 13 })).toBe("booking.tasks");
+    expect(at({ lives: 6 })).toBe("booking.lives");
+    expect(at({ maxSteps: 4 })).toBe("booking.maxSteps");
+    expect(at({ browser: "yes" })).toBe("booking.browser");
+    expect(at({ speed: 2 })).toBe("booking.speed");
+  });
+
+  test("a booking variant the environment does not have is refused", () => {
+    expect(fieldOf(() => parseBench({ name: "a", environment: "booking", variants: ["described"], models: ["bk-oracle"] }))).toBe("variants");
+  });
+
+  test("refuses a tetris section in a booking bench", () => {
+    expect(fieldOf(() => parseBench({ name: "a", environment: "booking", tetris: { goal: "survive" }, models: ["bk-oracle"] }))).toBe("tetris");
+    // And the other way round: a booking section under a tetris bench.
+    expect(fieldOf(() => parseBench({ name: "a", booking: { tasks: 3 }, models: ["jev"] }))).toBe("booking");
+  });
+
+  test("the bounds of a booking bench are accepted as given", () => {
+    const c = parseBench({
+      name: "a",
+      environment: "booking",
+      booking: { tasks: 12, lives: 5, maxSteps: 100 },
+      variants: ["standard"],
+      models: ["bk-oracle"],
+    });
+    expect([c.tasks, c.lives, c.maxSteps]).toEqual([12, 5, 100]);
+  });
+});
 
 describe("loadBench", () => {
   test("parses the example file", async () => {

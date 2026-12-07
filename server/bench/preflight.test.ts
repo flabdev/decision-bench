@@ -1,8 +1,11 @@
 import { describe, expect, test } from "bun:test";
+import type { Turn } from "../../src/core/types";
+import { makeTask } from "../../src/booking/tasks";
+import { DEFAULT_BOOKING_CONFIG } from "../../src/booking/types";
 import type { TestResult } from "../sample";
 import { parseBench } from "./config";
 import type { BenchEntrant } from "./entrants";
-import { type Check, estimate, formatChecks, formatEstimate, paceFor, preflight } from "./preflight";
+import { type Check, bookingCheckTurn, estimate, formatChecks, formatEstimate, paceFor, preflight } from "./preflight";
 
 const mock: BenchEntrant = { id: "heuristic", label: "Heuristic", kind: "baseline", live: false };
 const live: BenchEntrant = { id: "live-x", label: "Live X", kind: "llm", live: true };
@@ -107,6 +110,53 @@ describe("estimate", () => {
   test("failed checks are left out of the cost", () => {
     const checks: Check[] = [{ id: "live-x", label: "Live X", ok: false, detail: "", latencyMs: 300, costUsd: 0.001 }];
     expect(estimate(cfg, [live], checks).maxCostUsd).toBe(0);
+  });
+});
+
+describe("booking benches", () => {
+  const cfg = parseBench({
+    name: "bk",
+    environment: "booking",
+    seeds: 1,
+    booking: { tasks: 2, browser: false },
+    models: ["live-x"],
+  });
+
+  test("a booking check sends a booking turn", async () => {
+    let seen: Turn | undefined;
+    const checks = await preflight([live], async (_e, turn) => {
+      seen = turn;
+      return result();
+    }, bookingCheckTurn());
+    expect(checks[0]).toMatchObject({ id: "live-x", ok: true });
+    expect(seen?.observation[0]).toMatchObject({ type: "text" });
+    expect(seen?.observation[0].text.startsWith("GOAL ")).toBe(true);
+    expect(seen?.instructions).toContain("Bench Cinemas");
+    // The observation names the first task's page, not a Tetris board.
+    expect(seen?.observation[0].text).toContain("Sign in");
+    expect(seen?.action.options.length).toBeGreaterThan(0);
+    expect(seen?.deadlineMs).toBe(DEFAULT_BOOKING_CONFIG.frozenTimeoutMs);
+  });
+
+  test("a booking bench with the browser on is wall-paced even with mock models only", () => {
+    const browser = parseBench({ name: "bk", environment: "booking", seeds: 1, booking: { browser: true }, models: ["bk-oracle"] });
+    const headless = parseBench({ name: "bk", environment: "booking", seeds: 1, booking: { browser: false }, models: ["bk-oracle"] });
+    expect(estimate(browser, [mock], []).pace).toBe("wall");
+    expect(estimate(headless, [mock], []).pace).toBe("fast");
+  });
+
+  test("a booking live check bounds the tasks, minutes and moves", () => {
+    const checks: Check[] = [{ id: "live-x", label: "Live X", ok: true, detail: "", latencyMs: 300, costUsd: 0.001 }];
+    const e = estimate(cfg, [live], checks);
+    expect(e.pace).toBe("wall");
+    expect(e.matches).toBe(2);
+    // One realtime match of 2 tasks (the longest window plus the reveal) and one frozen match of
+    // 2 tasks x the model's maxSteps, each waiting for the slowest answer plus the click time.
+    const window = Math.max(makeTask(1, 0).windowMs, makeTask(1, 1).windowMs);
+    const expected = (2 * (window + DEFAULT_BOOKING_CONFIG.revealMs) + 2 * 30 * (300 + DEFAULT_BOOKING_CONFIG.actMs)) / 60_000;
+    expect(e.maxMinutes).toBeCloseTo(expected, 6);
+    // 2 matches x 2 tasks x 30 steps, at $0.001 a move.
+    expect(e.maxCostUsd).toBeCloseTo(0.12, 6);
   });
 });
 

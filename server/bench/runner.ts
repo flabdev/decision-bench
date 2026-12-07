@@ -1,19 +1,35 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import type { Server } from "bun";
 import { tetris } from "../../src/arena/environment";
 import type { ArenaEvent, TetrisAgent } from "../../src/arena/types";
+import { BookingMatch, type BookingHarness } from "../../src/booking/simulation";
+import type { BookingEvent } from "../../src/booking/types";
+import type { Match } from "../../src/core/types";
 import { isCoreEvent } from "../../src/core/types";
-import type { BenchConfig } from "./config";
-import type { MatchPlan } from "./plan";
+import { cinemaRoutes } from "../cinema/routes";
+import { BrowserHarness } from "../booking/browser";
+import { bookingAgentFor } from "../booking/sources";
+import type { BenchConfig, BenchEnvironment } from "./config";
+import type { BookingMatchPlan, MatchPlan } from "./plan";
 
 // Plays the matches one at a time. A match's events are buffered and written to
 // <outDir>/<key>.jsonl when the match ends, so a crash mid-match loses that match's
 // log and the next run plays it again. A finished log is reused on the next run;
 // a cut-short one is played again from the start. The stop rule ends a realtime
 // match once enough boards are done; frozen matches play every board to the end.
+//
+// Grab the Seat plays through the same loop. When the booking bench drives a
+// real Chromium, one server serves the cinema pages for the whole bench and each
+// match gets its own browser harness, closed when the match ends. A browser that
+// stops answering cuts that match short (its log never ends with run_finished),
+// so the bench goes on to the next match and a re-run plays this one again.
 
 /** A finished log or folder that was made by a different bench: the run stops rather than mix results. */
 export class ResumeMismatchError extends Error {}
+
+/** The booked-in environment's id and version, recorded in settings.json and bench.json. */
+const BOOKING = { id: "booking", version: "1" };
 
 export interface MatchOutcome {
   key: string;
@@ -27,13 +43,31 @@ export interface MatchOutcome {
   costUsd: number;
 }
 
+/** The settings a booking folder is built with; a resume compares them like the stop share. */
+export interface BookingSettings {
+  tasks: number;
+  lives: number;
+  maxSteps: number;
+  browser: boolean;
+}
+
+/** A booking harness the runner may close; a plain object is enough in tests. */
+export type RunnerHarness = BookingHarness & { close?(): Promise<void> };
+
 export interface RunOptions {
   outDir: string;
+  /** Tetris only: the agents for one board each. Booking agents are built from their id and the run seed. */
   agentsFor(plan: MatchPlan): TetrisAgent[];
-  /** "fast": simulated time as fast as possible (mock-only line-ups). "wall": 1:1 with the wall clock. */
+  /** "fast": simulated time as fast as possible (headless mock-only line-ups). "wall": 1:1 with the wall clock. */
   pace: "fast" | "wall";
   /** Recorded in settings.json, so a folder is not resumed with another value. The stop rule uses each plan's stopShare. */
   stopWhenFinished: number;
+  /** Booking only: the bench's booking settings, recorded and compared so a folder is not resumed with other ones. */
+  booking?: BookingSettings;
+  /** Booking only: true (the default) drives a real Chromium; false reads the site headless. */
+  browser?: boolean;
+  /** Booking browser only, for tests: the harness for a match instead of launching Chromium. */
+  harnessFor?(plan: BookingMatchPlan): Promise<RunnerHarness>;
   maxCostUsd?: number;
   /** The ids of the agents whose costs are real spend (live models). Mock costs are play money and are left out of the cap. */
   paidAgents?: readonly string[];
@@ -67,28 +101,36 @@ export function outcomeOf(key: string, file: string, events: { t: string }[], pa
 
 export async function runMatches(plans: MatchPlan[], opts: RunOptions): Promise<MatchOutcome[]> {
   mkdirSync(opts.outDir, { recursive: true });
-  await checkSettings(opts.outDir, opts.stopWhenFinished);
+  const environment: BenchEnvironment = plans[0]?.environment ?? "tetris";
+  await checkSettings(opts.outDir, environment, opts);
+  // A booking browser bench hammers its own copies of the cinema pages: one server for the whole bench.
+  const server = environment === "booking" && (opts.browser ?? true) ? startCinemaServer() : null;
+  const baseUrl = server ? `http://127.0.0.1:${server.port}` : null;
   const outcomes: MatchOutcome[] = [];
   const paid = opts.paidAgents ? new Set(opts.paidAgents) : undefined;
   let spent = 0;
-  for (const [index, plan] of plans.entries()) {
-    const file = join(opts.outDir, `${plan.key}.jsonl`);
-    let outcome: MatchOutcome;
-    if (opts.maxCostUsd !== undefined && spent > opts.maxCostUsd) {
-      outcome = { key: plan.key, file, status: "skipped", stoppedEarly: false, unfinished: [], costUsd: 0 };
-    } else {
-      const saved = await readFinished(file);
-      if (saved) {
-        assertSameRun(file, saved, plan);
-        outcome = { ...outcomeOf(plan.key, file, saved, paid), status: "resumed" };
+  try {
+    for (const [index, plan] of plans.entries()) {
+      const file = join(opts.outDir, `${plan.key}.jsonl`);
+      let outcome: MatchOutcome;
+      if (opts.maxCostUsd !== undefined && spent > opts.maxCostUsd) {
+        outcome = { key: plan.key, file, status: "skipped", stoppedEarly: false, unfinished: [], costUsd: 0 };
       } else {
-        const events = await play(plan, file, opts);
-        outcome = { ...outcomeOf(plan.key, file, events, paid), status: "played" };
+        const saved = await readFinished(file);
+        if (saved) {
+          assertSameRun(file, saved, plan);
+          outcome = { ...outcomeOf(plan.key, file, saved, paid), status: "resumed" };
+        } else {
+          const events = await play(plan, file, opts, baseUrl);
+          outcome = { ...outcomeOf(plan.key, file, events, paid), status: "played" };
+        }
       }
+      spent += outcome.costUsd;
+      outcomes.push(outcome);
+      opts.onMatch?.(outcome, index, plans.length);
     }
-    spent += outcome.costUsd;
-    outcomes.push(outcome);
-    opts.onMatch?.(outcome, index, plans.length);
+  } finally {
+    server?.stop(true);
   }
   return outcomes;
 }
@@ -97,7 +139,7 @@ export async function writeManifest(outDir: string, cfg: BenchConfig, outcomes: 
   mkdirSync(outDir, { recursive: true });
   const manifest = {
     name: cfg.name,
-    environment: { id: tetris.id, version: tetris.version },
+    environment: environmentOf(cfg.environment),
     createdAt: new Date().toISOString(),
     gitCommit: gitCommit(),
     config: cfg,
@@ -108,28 +150,56 @@ export async function writeManifest(outDir: string, cfg: BenchConfig, outcomes: 
 
 const SETTINGS = "settings.json";
 
-/** Refuses a folder that was run with another stop share; otherwise records this one for the next run. */
-async function checkSettings(outDir: string, stopWhenFinished: number): Promise<void> {
+/** The id and version recorded for an environment. */
+export function environmentOf(environment: BenchEnvironment): { id: string; version: string } {
+  return environment === "booking" ? BOOKING : { id: tetris.id, version: tetris.version };
+}
+
+/** Refuses a folder run with another environment, version, stop share or booking settings; otherwise records this run's. */
+async function checkSettings(outDir: string, environment: BenchEnvironment, opts: RunOptions): Promise<void> {
+  const env = environmentOf(environment);
   const file = Bun.file(join(outDir, SETTINGS));
   if (await file.exists()) {
-    const saved = (await file.json()) as { stopWhenFinished?: number; environment?: { version?: string } };
-    if (saved.stopWhenFinished !== stopWhenFinished) {
+    const saved = (await file.json()) as {
+      stopWhenFinished?: number;
+      environment?: { id?: string; version?: string };
+      booking?: Partial<BookingSettings>;
+    };
+    const savedEnv = saved.environment?.id ?? "tetris";
+    if (savedEnv !== env.id) {
+      throw new ResumeMismatchError(`${outDir} was run with the ${savedEnv} environment; use --out <new folder> or delete it`);
+    }
+    // Folders made before the version was recorded were played with the first version of their environment.
+    const savedVersion = saved.environment?.version ?? "1";
+    if (savedVersion !== env.version) {
+      throw new ResumeMismatchError(`${outDir} was run with ${env.id} version ${savedVersion}; use --out <new folder> or delete it`);
+    }
+    if (saved.stopWhenFinished !== opts.stopWhenFinished) {
       throw new ResumeMismatchError(`${outDir} was run with stopWhenFinished ${saved.stopWhenFinished}; use --out <new folder> or delete it`);
     }
-    // Folders made before the version was recorded were played with Tetris v1.
-    const savedVersion = saved.environment?.version ?? "1";
-    if (savedVersion !== tetris.version) {
-      throw new ResumeMismatchError(`${outDir} was run with tetris version ${savedVersion}; use --out <new folder> or delete it`);
+    if (opts.booking) checkBookingSettings(outDir, saved.booking, opts.booking);
+  }
+  const settings: Record<string, unknown> = { stopWhenFinished: opts.stopWhenFinished, environment: env };
+  if (opts.booking) settings.booking = opts.booking;
+  await Bun.write(file, `${JSON.stringify(settings, null, 2)}\n`);
+}
+
+/** Every booking setting must match, so a folder is not resumed with another tasks/lives/maxSteps/browser. */
+function checkBookingSettings(outDir: string, saved: Partial<BookingSettings> | undefined, now: BookingSettings): void {
+  for (const key of ["tasks", "lives", "maxSteps", "browser"] as const) {
+    if (saved?.[key] !== now[key]) {
+      throw new ResumeMismatchError(`${outDir} was run with booking ${key} ${saved?.[key]}; use --out <new folder> or delete it`);
     }
   }
-  const environment = { id: tetris.id, version: tetris.version };
-  await Bun.write(file, `${JSON.stringify({ stopWhenFinished, environment }, null, 2)}\n`);
 }
 
 /** A finished log is only reused for the same line-up and settings; anything else is refused and left as it is. */
 function assertSameRun(file: string, events: ArenaEvent[], plan: MatchPlan): void {
   const started = events[0];
-  if (started.t !== "run_started" || JSON.stringify(started.config) !== JSON.stringify(plan.config)) {
+  if (started.t !== "run_started") throw new ResumeMismatchError(`${file} was played with different models or settings; use --out <new folder> or delete it`);
+  // A booking log's run_started carries only the agents (id and name); the rest of its settings live in settings.json.
+  const wanted = plan.environment === "booking" ? { agents: plan.config.agents.map(({ id, name }) => ({ id, name })) } : plan.config;
+  if (JSON.stringify(started.config) !== JSON.stringify(wanted)) {
     throw new ResumeMismatchError(`${file} was played with different models or settings; use --out <new folder> or delete it`);
   }
 }
@@ -148,13 +218,21 @@ async function readFinished(file: string): Promise<ArenaEvent[] | null> {
   }
 }
 
-async function play(plan: MatchPlan, file: string, opts: RunOptions): Promise<ArenaEvent[]> {
-  const match = tetris.createMatch(plan.config, opts.agentsFor(plan));
+async function play(plan: MatchPlan, file: string, opts: RunOptions, baseUrl: string | null): Promise<{ t: string }[]> {
+  const harness = plan.environment === "booking" ? await launchHarness(plan, opts, baseUrl) : null;
+  const match: Match<{ t: string }> =
+    plan.environment === "booking"
+      ? new BookingMatch(
+          plan.config,
+          plan.config.agents.map((s) => bookingAgentFor(s, plan.config.seed)),
+          harness?.guarded ?? null,
+        )
+      : tetris.createMatch(plan.config, opts.agentsFor(plan));
   const writer = Bun.file(file).writer();
-  const events: ArenaEvent[] = [];
+  const events: { t: string }[] = [];
   const done = new Set<string>();
   const need = quorum(plan.config.agents.length, plan.stopShare);
-  const emit = (batch: ArenaEvent[]) => {
+  const emit = (batch: { t: string }[]) => {
     for (const e of batch) {
       events.push(e);
       writer.write(`${JSON.stringify(e)}\n`);
@@ -173,13 +251,75 @@ async function play(plan: MatchPlan, file: string, opts: RunOptions): Promise<Ar
         emit(match.step(Math.min(now - last, 250)));
         last = now;
       }
+      // The browser stopped answering: cut this match short, write no run_finished, and let the bench go on.
+      if (harness?.guarded.failed) break;
       if (!match.finished && done.size >= need) emit(match.stop());
     }
   } finally {
     await writer.end();
+    await harness?.close?.();
   }
   return events;
 }
+
+interface LaunchedHarness {
+  guarded: MatchHarness;
+  close?(): Promise<void>;
+}
+
+/** Launches this match's browser (or the injected one) and wraps it so a rejected call is visible to the runner. */
+async function launchHarness(plan: BookingMatchPlan, opts: RunOptions, baseUrl: string | null): Promise<LaunchedHarness | null> {
+  if (!(opts.browser ?? true)) return null;
+  const inner: RunnerHarness = opts.harnessFor
+    ? await opts.harnessFor(plan)
+    : await BrowserHarness.launch(baseUrl!, plan.config.agents.map((a) => a.id), { headed: false, live: false });
+  return { guarded: new MatchHarness(inner), close: inner.close?.bind(inner) };
+}
+
+/**
+ * Wraps a harness so the runner can tell that the browser stopped working. The
+ * match swallows a per-step error (a seat taken out from under a click), so the
+ * wrapper sets `failed` before passing the rejection on: a whole-browser crash
+ * reaches the runner even though the match keeps playing.
+ */
+class MatchHarness implements BookingHarness {
+  failed = false;
+  constructor(private readonly inner: BookingHarness) {}
+
+  open(agentId: string, site: Parameters<BookingHarness["open"]>[1]): Promise<void> {
+    return this.watch(() => this.inner.open(agentId, site));
+  }
+
+  perceive(agentId: string, site: Parameters<BookingHarness["perceive"]>[1]) {
+    return this.watch(() => this.inner.perceive(agentId, site));
+  }
+
+  act(agentId: string, site: Parameters<BookingHarness["act"]>[1], key: Parameters<BookingHarness["act"]>[2], text: string) {
+    return this.watch(() => this.inner.act(agentId, site, key, text));
+  }
+
+  private async watch<T>(run: () => Promise<T>): Promise<T> {
+    try {
+      return await run();
+    } catch (err) {
+      this.failed = true;
+      throw err;
+    }
+  }
+}
+
+/** The cinema site, served once for the whole bench on a free port. */
+function startCinemaServer(): Server<unknown> {
+  return Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    routes: cinemaRoutes(null),
+    fetch: () => new Response(null, { status: 404 }),
+  });
+}
+
+/** A booking event stream is a subset of the generic shape the runner reads. */
+export type { BookingEvent };
 
 function gitCommit(): string | null {
   try {
