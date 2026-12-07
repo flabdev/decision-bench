@@ -26,8 +26,8 @@ import { type BoardState, fmtClock, fmtCost, fmtMs, percentile } from "./store";
 // one row of numbers per model. Each model keeps one colour and marker throughout.
 
 const KIND = { "system-one": "System One", llm: "Language model", baseline: "Baseline" } satisfies Record<AgentKind, string>;
-const SHAPES = ["circle", "square", "diamond", "triangle", "star", "cross"] as const;
-type Shape = (typeof SHAPES)[number];
+export const SHAPES = ["circle", "square", "diamond", "triangle", "star", "cross"] as const;
+export type Shape = (typeof SHAPES)[number];
 
 const RACE_MS = 5000;
 const BEAT = { race: 300, scatter: 700, time: 1200, bars: 1700, table: 2300 };
@@ -406,7 +406,7 @@ function SummaryTable({ rows, sprint, startDelay }: { rows: Row[]; sprint: boole
 // ---------- helpers ----------
 
 /** A small SVG marker in the model's colour and shape, for the legend and the table. */
-function Marker({ shape, color }: { shape: Shape; color: string }) {
+export function Marker({ shape, color }: { shape: Shape; color: string }) {
   const paths: Record<Shape, string> = {
     circle: "M6 1a5 5 0 1 0 0 10A5 5 0 0 0 6 1z",
     square: "M1.5 1.5h9v9h-9z",
@@ -467,12 +467,12 @@ function delay(ms: number) {
   return { ["--delay" as string]: `${ms}ms` } as CSSProperties;
 }
 
-function reducedMotion() {
+export function reducedMotion() {
   return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 /** 0 → 1 over `duration` after `startDelay`, eased; jumps to 1 when motion is reduced. */
-function useProgress(startDelay: number, duration: number): number {
+export function useProgress(startDelay: number, duration: number): number {
   const [t, setT] = useState(() => (reducedMotion() ? 1 : 0));
   useEffect(() => {
     if (reducedMotion()) return;
@@ -489,7 +489,7 @@ function useProgress(startDelay: number, duration: number): number {
   return t;
 }
 
-function CountUp({ value, fmt, startDelay }: { value: number | null; fmt: (v: number) => string; startDelay: number }) {
+export function CountUp({ value, fmt, startDelay }: { value: number | null; fmt: (v: number) => string; startDelay: number }) {
   const t = useProgress(startDelay, 900);
   return <span>{value === null ? "–" : fmt(value * t)}</span>;
 }

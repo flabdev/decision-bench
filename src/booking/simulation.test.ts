@@ -1,0 +1,170 @@
+import { describe, expect, test } from "bun:test";
+import type { Agent } from "../core/types";
+import { bookingAgentsFor, bookingProfile } from "./agents";
+import { BookingMatch } from "./simulation";
+import { SiteCopy } from "./site";
+import { blocksOf, isAisle, makeTask, makeTasks, seatPrice } from "./tasks";
+import { type BookingConfig, type BookingTurnDetail, DEFAULT_BOOKING_CONFIG, type Task } from "./types";
+
+function configFor(sources: string[], extra: Partial<BookingConfig> = {}): BookingConfig {
+  return {
+    ...DEFAULT_BOOKING_CONFIG,
+    ...extra,
+    agents: sources.map((sourceId, i) => {
+      const p = bookingProfile(sourceId);
+      return { id: `m${i + 1}`, name: p.label, kind: p.kind, sourceId };
+    }),
+  };
+}
+
+function play(config: BookingConfig, agents = bookingAgentsFor(config)): BookingMatch {
+  const m = new BookingMatch(config, agents);
+  m.start();
+  for (let i = 0; i < 200_000 && !m.finished; i++) m.step(100);
+  return m;
+}
+
+/** Walks one site copy to a booking with the oracle's first best option every step. */
+function oracleBooks(task: Task) {
+  const site = new SiteCopy(task);
+  for (let i = 0; i < 40 && site.page !== "booked"; i++) {
+    const { grades } = site.grade();
+    const best = site.options().find((o) => grades[o.key] === "best");
+    if (!best) throw new Error(`no best option on ${site.page}`);
+    site.apply(best.key);
+  }
+  return site;
+}
+
+describe("tasks", () => {
+  test("the same seed gives the same tasks", () => {
+    expect(makeTasks(7, 12)).toEqual(makeTasks(7, 12));
+    expect(makeTask(7, 3)).not.toEqual(makeTask(8, 3));
+  });
+
+  test("every task can be done perfectly when it opens", () => {
+    for (let seed = 1; seed <= 20; seed++)
+      for (const task of makeTasks(seed, 12)) {
+        const show = task.shows.find((s) => s.id === task.targetShowId)!;
+        const sold = new Set(task.sold[show.id]);
+        const ok = blocksOf(task.seats).filter(
+          (b) => b.every((s) => !sold.has(s) && seatPrice(show, s) <= task.maxPrice) && (!task.wantsAisle || b.some(isAisle)),
+        );
+        expect(ok.length).toBeGreaterThan(0);
+      }
+  });
+
+  test("levels ask for more seats in less time", () => {
+    const [first, last] = [makeTask(1, 0), makeTask(1, 11)];
+    expect(last.seats).toBeGreaterThan(first.seats);
+    expect(last.windowMs).toBeLessThan(first.windowMs);
+    expect(last.holdMs).toBeLessThan(first.holdMs);
+  });
+});
+
+describe("site", () => {
+  test("following the oracle books a valid booking on every task", () => {
+    for (let seed = 1; seed <= 10; seed++)
+      for (const task of makeTasks(seed, 12)) {
+        const site = oracleBooks(task);
+        expect(site.page).toBe("booked");
+        expect(site.check(site.booking!).ok).toBe(true);
+      }
+  });
+
+  test("the pre-ticked add-on fails a booking that pays straight away", () => {
+    const task = makeTasks(1, 12).find((t) => t.addOnPreTicked)!;
+    const site = new SiteCopy(task);
+    for (let i = 0; i < 40 && site.page !== "checkout"; i++) {
+      const { grades } = site.grade();
+      site.apply(site.options().find((o) => grades[o.key] === "best")!.key);
+    }
+    expect(site.grade().grades.pay).toBe("harmful");
+    site.apply("pay");
+    expect(site.check(site.booking!)).toEqual({ ok: false, trap: "addon" });
+  });
+
+  test("buyers take seats the model only selected, never ones it holds", () => {
+    const task = makeTask(3, 5);
+    const site = new SiteCopy(task);
+    site.apply("fill");
+    site.apply("signin");
+    site.apply(`open:${task.targetShowId}`);
+    const free = site.options().filter((o) => o.key.startsWith("select:"));
+    for (const o of free) site.apply(o.key);
+    site.advance(task.windowMs - 1);
+    expect(site.selected.length).toBeLessThan(free.length);
+    expect(site.lostSeats).toBeGreaterThan(0);
+  });
+
+  test("an expired hold sends the model back to the seat map", () => {
+    const site = new SiteCopy(makeTask(2, 0));
+    for (let i = 0; i < 40 && site.page !== "checkout"; i++) {
+      const { grades } = site.grade();
+      site.apply(site.options().find((o) => grades[o.key] === "best")!.key);
+    }
+    site.advance(site.task.holdMs + 1);
+    expect(site.page).toBe("seats");
+    expect(site.held).toEqual([]);
+    expect(site.notice).toContain("hold expired");
+  });
+});
+
+describe("match", () => {
+  test("the oracle books every task, live and paused", () => {
+    for (const mode of ["realtime", "frozen"] as const) {
+      const m = play(configFor(["bk-oracle"], { seed: 4, mode, revealMs: 0 }));
+      const a = m.agents[0];
+      expect(a.results.map((r) => r.outcome)).toEqual(Array(12).fill("booked"));
+      expect(a.lives).toBe(3);
+      expect(a.stats.correct).toBe(a.stats.decisions);
+    }
+  });
+
+  test("the keyword bot falls for traps and runs out of lives", () => {
+    const m = play(configFor(["bk-keyword"], { seed: 1, revealMs: 0 }));
+    const a = m.agents[0];
+    expect(a.out).toBe(true);
+    expect(a.results.some((r) => r.outcome === "bad-booking" && r.trap)).toBe(true);
+  });
+
+  test("a mock run is reproducible from its seed", () => {
+    const cfg = configFor(["bk-jev", "bk-gpt", "bk-laya"], { seed: 9 });
+    const a = play(cfg);
+    const b = play(cfg);
+    expect(a.agents.map((x) => [x.points, x.results])).toEqual(b.agents.map((x) => [x.points, x.results]));
+  });
+
+  test("live: slow models lose; paused: they catch up", () => {
+    const live = play(configFor(["bk-jev", "bk-opus"], { seed: 2, revealMs: 0, stopWhenOut: 1 }));
+    const paused = play(configFor(["bk-jev", "bk-opus"], { seed: 2, mode: "frozen", revealMs: 0, stopWhenOut: 1 }));
+    const opus = (m: BookingMatch) => m.agents[1].results.filter((r) => r.outcome === "booked").length;
+    expect(opus(paused)).toBeGreaterThan(opus(live));
+    expect(live.agents[0].points).toBeGreaterThan(live.agents[1].points);
+  });
+
+  test("paused: the site stands still while the model thinks", () => {
+    // Answers the best option after 20 s, every time.
+    const slow: Agent<BookingTurnDetail> = {
+      request: (turn, deliver) => deliver({ status: "ok", choice: turn.detail.best[0] }, turn.requestedAt + 20_000),
+    };
+    const m = new BookingMatch(configFor(["bk-oracle"], { seed: 5, mode: "frozen", tasks: 1 }), [slow]);
+    m.start();
+    for (let i = 0; i < 10_000 && !m.finished; i++) m.step(100);
+    const a = m.agents[0];
+    expect(a.results[0].outcome).toBe("booked");
+    expect(a.stats.seatsLost).toBe(0);
+  });
+
+  test("an answer to a page that has changed is late", () => {
+    // Picks the best seat, but only after the whole sales window.
+    const late: Agent<BookingTurnDetail> = {
+      request: (turn, deliver) =>
+        deliver({ status: "ok", choice: turn.detail.best[0] }, turn.requestedAt + (turn.detail.page === "seats" ? 90_000 : 30)),
+    };
+    const m = new BookingMatch(configFor(["bk-oracle"], { seed: 5, tasks: 1 }), [late]);
+    m.start();
+    for (let i = 0; i < 10_000 && !m.finished; i++) m.step(100);
+    expect(m.agents[0].results[0].outcome).toBe("sold-out");
+  });
+});
