@@ -184,20 +184,6 @@ describe("models.json", () => {
         reason: "Set STRANDS_12B_BASE_URL in .env",
         settings: { healthCheck: "/health" },
       },
-      {
-        id: "live-strands-26b",
-        label: "Strands Decider 26B-A4B v2",
-        available: false,
-        reason: "Set STRANDS_26B_BASE_URL in .env",
-        settings: { healthCheck: "/health" },
-      },
-      {
-        id: "live-strands-31b",
-        label: "Strands Decider 31B v2",
-        available: false,
-        reason: "Set STRANDS_31B_BASE_URL in .env",
-        settings: { healthCheck: "/health" },
-      },
     ]);
   });
 });
