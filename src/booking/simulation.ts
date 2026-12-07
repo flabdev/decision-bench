@@ -90,6 +90,8 @@ interface Pending {
   grades: Record<string, StepGrade>;
   traps: Partial<Record<ActionKey, TrapKind>>;
   page: Page;
+  /** The time the model was given for this step, logged on the decision. */
+  deadlineMs: number;
   answer?: Answer;
   arrivesAt?: number;
   latencyMs?: number;
@@ -327,7 +329,9 @@ export class BookingMatch implements Match<BookingEvent> {
     const gradeById: Record<string, StepGrade> = {};
     for (const [id, o] of options) gradeById[id] = grades[o.key] ?? "wasted";
     const turnId = `t${++this.turnSeq}`;
-    const pending: Pending = { turnId, requestedAt: this.t, options, grades: gradeById, traps, page: site.page };
+    const live = this.config.mode === "realtime";
+    const deadlineMs = live ? Math.max(0, site.task.windowMs - site.time) : this.config.frozenTimeoutMs;
+    const pending: Pending = { turnId, requestedAt: this.t, options, grades: gradeById, traps, page: site.page, deadlineMs };
     a.pending = pending;
     const detail: BookingTurnDetail = {
       agentId: a.id,
@@ -338,13 +342,12 @@ export class BookingMatch implements Match<BookingEvent> {
       grades: gradeById,
       naive: naive ? (ids[naive] ?? "1") : "1",
     };
-    const live = this.config.mode === "realtime";
     const turn: Turn<BookingTurnDetail> = {
       id: turnId,
       instructions: INSTRUCTIONS,
       observation: [{ type: "text", text: view.text }],
       action: { kind: "choice", options: detail.options.map(({ id, text }) => ({ id, text })) },
-      deadlineMs: live ? Math.max(0, site.task.windowMs - site.time) : this.config.frozenTimeoutMs,
+      deadlineMs,
       requestedAt: this.t,
       detail,
     };
@@ -416,7 +419,20 @@ export class BookingMatch implements Match<BookingEvent> {
     const text = opt ? opt.text : status === "timeout" ? "No answer in time" : status === "error" ? "Request failed" : "Not a valid option";
     a.log.push({ task: this.taskIndex, page: p.page, text, status, grade, trap: status === "ok" ? trap : undefined, latencyMs });
     if (a.log.length > 60) a.log.splice(0, a.log.length - 60);
-    this.out.push({ t: "decision", at: this.t, agentId: a.id, status, latencyMs, task: this.taskIndex, page: p.page, key: opt?.key, grade, detail });
+    this.out.push({
+      t: "decision",
+      at: this.t,
+      agentId: a.id,
+      status,
+      latencyMs,
+      task: this.taskIndex,
+      page: p.page,
+      key: opt?.key,
+      grade,
+      usage: p.answer?.usage,
+      deadlineMs: p.deadlineMs,
+      detail: p.answer?.detail ?? detail,
+    });
   }
 
   private bookingMade(a: AgentState, b: Booking) {

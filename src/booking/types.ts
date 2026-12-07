@@ -1,4 +1,4 @@
-import type { Agent } from "../core/types";
+import type { Agent, Usage } from "../core/types";
 
 // Grab the Seat: every model books seats on its own copy of the Bench Cinemas
 // site while other buyers keep taking seats. See docs/design/grab-the-seat.md.
@@ -153,6 +153,10 @@ export type BookingEvent =
       page: Page;
       key?: ActionKey;
       grade?: StepGrade;
+      /** Tokens and cost of a real model's answer, for the bench's cost cap and table. Absent on a timeout. */
+      usage?: Usage;
+      /** The time the model was given for this step: the show's remaining window (Live) or the frozen timeout (Paused). */
+      deadlineMs: number;
       detail?: string;
     }
   | { t: "task_finished"; at: number; agentId: string; task: number; outcome: TaskOutcome; points: number; seats?: string[] }

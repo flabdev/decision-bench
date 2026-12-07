@@ -111,6 +111,56 @@ describe("site", () => {
 });
 
 describe("match", () => {
+  test("decision events carry the answer's usage", () => {
+    const config = configFor(["bk-oracle"], { mode: "frozen", tasks: 1, revealMs: 0 });
+    const agent: Agent<BookingTurnDetail> = {
+      request: (turn, deliver) =>
+        deliver({ status: "ok", choice: turn.detail.best[0], usage: { inputTokens: 10, outputTokens: 2, costUsd: 0.001 } }, turn.requestedAt + 1),
+    };
+    const match = new BookingMatch(config, [agent]);
+    const events = match.start();
+    for (let i = 0; i < 10_000 && !match.finished; i++) events.push(...match.step(100));
+    const ok = events.filter((e) => e.t === "decision" && e.status === "ok");
+    expect(ok.length).toBeGreaterThan(0);
+    expect(ok.every((e) => e.t === "decision" && e.usage?.costUsd === 0.001)).toBe(true);
+  });
+
+  test("decision events record the deadline", () => {
+    const liveConfig = configFor(["bk-oracle"], { mode: "realtime", tasks: 1, revealMs: 0 });
+    const live = new BookingMatch(liveConfig, bookingAgentsFor(liveConfig));
+    const liveEvents = live.start();
+    for (let i = 0; i < 10_000 && !live.finished; i++) liveEvents.push(...live.step(100));
+    const liveDecisions = liveEvents.filter((e) => e.t === "decision");
+    expect(liveDecisions.length).toBeGreaterThan(0);
+    expect(
+      liveDecisions.every((e) => {
+        const deadlineMs = e.t === "decision" ? e.deadlineMs : 0;
+        return deadlineMs > 0 && deadlineMs <= makeTask(liveConfig.seed, e.task).windowMs;
+      }),
+    ).toBe(true);
+
+    const frozenConfig = configFor(["bk-oracle"], { mode: "frozen", tasks: 1, revealMs: 0 });
+    const frozen = new BookingMatch(frozenConfig, bookingAgentsFor(frozenConfig));
+    const frozenEvents = frozen.start();
+    for (let i = 0; i < 10_000 && !frozen.finished; i++) frozenEvents.push(...frozen.step(100));
+    const frozenDecisions = frozenEvents.filter((e) => e.t === "decision");
+    expect(frozenDecisions.length).toBeGreaterThan(0);
+    expect(frozenDecisions.every((e) => e.t === "decision" && e.deadlineMs === 30_000)).toBe(true);
+  });
+
+  test("decision events keep the answer's detail", () => {
+    const config = configFor(["bk-oracle"], { mode: "frozen", tasks: 1, revealMs: 0 });
+    const agent: Agent<BookingTurnDetail> = {
+      request: (turn, deliver) => deliver({ status: "ok", choice: turn.detail.best[0], detail: "Input cut to fit…" }, turn.requestedAt + 1),
+    };
+    const match = new BookingMatch(config, [agent]);
+    const events = match.start();
+    for (let i = 0; i < 10_000 && !match.finished; i++) events.push(...match.step(100));
+    const ok = events.filter((e) => e.t === "decision" && e.status === "ok");
+    expect(ok.length).toBeGreaterThan(0);
+    expect(ok.every((e) => e.t === "decision" && e.detail === "Input cut to fit…")).toBe(true);
+  });
+
   test("the oracle books every task, live and paused", () => {
     for (const mode of ["realtime", "frozen"] as const) {
       const m = play(configFor(["bk-oracle"], { seed: 4, mode, revealMs: 0 }));
