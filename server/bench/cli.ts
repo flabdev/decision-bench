@@ -266,7 +266,7 @@ async function inspect(command: "doctor" | "run", file: string, io: Io): Promise
     await refreshHealth();
     const entrants = resolveEntrants(cfg.models, cfg.environment === "booking" ? bookingSources() : listSources(), io.env ?? Bun.env);
     const turn = cfg.environment === "booking" ? bookingCheckTurn() : undefined;
-    const checks = await preflight(entrants, (e) => testModel(e.model ?? models.resolve(e.id)), turn);
+    const checks = await preflight(entrants, (e, t) => testModel(e.model ?? models.resolve(e.id), t), turn);
     return { cfg, entrants, checks };
   } catch (err) {
     if (!(err instanceof BenchConfigError)) throw err;
