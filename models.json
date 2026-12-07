@@ -98,8 +98,8 @@
       "id": "bedrock-opus",
       "label": "Claude Opus 5.5",
       "adapter": "bedrock",
-      "description": "Language model us.anthropic.claude-opus-5-5, through AWS Bedrock",
-      "model": "us.anthropic.claude-opus-5-5",
+      "description": "Language model global.anthropic.claude-opus-5-5, through AWS Bedrock",
+      "model": "global.anthropic.claude-opus-5-5",
       "toolChoice": "auto",
       "maxTokens": 4096,
       "prices": { "inputPerM": 4.4, "outputPerM": 22, "cacheReadPerM": 0.22, "cacheWritePerM": 5.5 }

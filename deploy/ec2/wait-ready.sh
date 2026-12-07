@@ -58,8 +58,8 @@ done
 body() { bun -e "
   const { models } = await import('./server/sources.ts');
   const { decisionBody } = await import('./server/adapters/decision.ts');
-  const { sampleRequest } = await import('./server/sample.ts');
-  console.log(JSON.stringify(decisionBody(models.resolve('$1'), sampleRequest())));"; }
+  const { sampleTurn } = await import('./server/sample.ts');
+  console.log(JSON.stringify(decisionBody(models.resolve('$1'), sampleTurn())));"; }
 
 start=$(date +%s)
 seen=""
