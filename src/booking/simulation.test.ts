@@ -179,10 +179,14 @@ describe("match", () => {
 
     const finished = events.filter((event) => event.t === "task_finished");
     expect(finished).toHaveLength(12);
+    expect(match.agents[0].results.map((r) => r.aisle)).toEqual(finished.map((e) => makeTask(config.seed, e.task).wantsAisle));
     for (const event of finished) {
       const task = makeTask(config.seed, event.task);
       expect(event.outcome).toBe("booked");
-      expect(event.points).toBe(100 + (task.wantsAisle ? 20 : 0));
+      // Every preference met; the speed bonus (0 to 30) comes on top.
+      const base = 100 + (task.wantsAisle ? 20 : 0);
+      expect(event.points).toBeGreaterThanOrEqual(base);
+      expect(event.points).toBeLessThanOrEqual(base + 30);
     }
   });
 

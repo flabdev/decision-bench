@@ -200,6 +200,7 @@ rate, time allowed per decision, typical answer time.
 |---|---|
 | Booked, every requirement met | 100 |
 | + each preference met (aisle, middle rows) | +20 |
+| + speed: booked early in the sales window | 0 to +30 (30 × share of the window left) |
 | Booked, but over budget, split seats, or an add-on | 20, and a life lost |
 | No booking (hold or show ran out, gave up) | 0, and a life lost |
 
