@@ -1,7 +1,7 @@
 import { DEFAULT_BOOKING_CONFIG, type BookingConfig, type BookingAgentSpec } from "../../src/booking/types";
 import type { AgentSpec, RunConfig } from "../../src/arena/types";
 import { DEFAULT_CONFIG } from "../../src/arena/types";
-import type { BenchConfig } from "./config";
+import type { BenchConfig, BookingBenchConfig, TetrisBenchConfig } from "./config";
 import type { BenchEntrant } from "./entrants";
 
 // The matches a bench runs, in order: variants, then clocks, then seeds. Each
@@ -29,8 +29,8 @@ export interface BookingMatchPlan extends MatchPlanBase {
 export type MatchPlan = TetrisMatchPlan | BookingMatchPlan;
 
 /** Pieces each board places in a frozen match: frozenPieces for survive, maxPieces for a sprint, which ends at 40 lines. */
-export function frozenPiecesFor(cfg: BenchConfig): number {
-  return cfg.environment === "tetris" && cfg.goal === "sprint40" ? cfg.maxPieces : cfg.frozenPieces;
+export function frozenPiecesFor(cfg: TetrisBenchConfig): number {
+  return cfg.goal === "sprint40" ? cfg.maxPieces : cfg.frozenPieces;
 }
 
 const bookingAgents = (entrants: BenchEntrant[]): BookingAgentSpec[] =>
@@ -40,7 +40,7 @@ export function planMatches(cfg: BenchConfig, entrants: BenchEntrant[]): MatchPl
   return cfg.environment === "booking" ? bookingPlans(cfg, entrants) : tetrisPlans(cfg, entrants);
 }
 
-function tetrisPlans(cfg: BenchConfig & { environment: "tetris" }, entrants: BenchEntrant[]): MatchPlan[] {
+function tetrisPlans(cfg: TetrisBenchConfig, entrants: BenchEntrant[]): MatchPlan[] {
   const agents: AgentSpec[] = entrants.map((e) => ({ id: e.id, name: e.label, kind: e.kind, sourceId: e.id }));
   const plans: MatchPlan[] = [];
   for (const variant of cfg.variants) {
@@ -69,7 +69,7 @@ function tetrisPlans(cfg: BenchConfig & { environment: "tetris" }, entrants: Ben
   return plans;
 }
 
-function bookingPlans(cfg: BenchConfig & { environment: "booking" }, entrants: BenchEntrant[]): MatchPlan[] {
+function bookingPlans(cfg: BookingBenchConfig, entrants: BenchEntrant[]): MatchPlan[] {
   const agents = bookingAgents(entrants);
   const plans: MatchPlan[] = [];
   for (const variant of cfg.variants) {

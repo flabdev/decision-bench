@@ -263,7 +263,10 @@ describe("summarizeBench", () => {
     const plans: MatchPlan[] = planMatches(cfg, entrants);
     await runMatches(plans, {
       outDir,
-      agentsFor: (plan) => plan.config.agents.map((s) => mockSourceFor(plan.config, s)),
+      agentsFor: (plan) => {
+        if (plan.environment !== "tetris") throw new Error("expected a tetris plan");
+        return plan.config.agents.map((s) => mockSourceFor(plan.config, s));
+      },
       pace: "fast",
       stopWhenFinished: 0.75,
     });

@@ -3,11 +3,12 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import type { Env } from "../models/env";
 import { testModel } from "../sample";
 import { createSource, listSources, models, refreshHealth } from "../sources";
+import { bookingSources } from "../booking/sources";
 import { CHART_PARTS, type ChartPart, renderChart } from "./chart";
-import { type BenchConfig, BenchConfigError, loadBench, parseBench } from "./config";
+import { type BenchConfig, BenchConfigError, loadBench, parseBench, type TetrisBenchConfig } from "./config";
 import { agentFor, type BenchEntrant, resolveEntrants } from "./entrants";
 import { planMatches } from "./plan";
-import { type Check, estimate, formatChecks, formatEstimate, paceFor, preflight } from "./preflight";
+import { type Check, bookingCheckTurn, estimate, formatChecks, formatEstimate, paceFor, preflight } from "./preflight";
 import { type BenchSummary, type ModelSummary, summarizeBench } from "./results";
 import { type MatchOutcome, ResumeMismatchError, runMatches, writeManifest } from "./runner";
 
@@ -36,7 +37,7 @@ const USAGE = `Usage:
 The file defaults to bench.yaml. The output folder defaults to runs/bench/<name>.`;
 
 /** The built-in bench: every mock profile, both clocks, one seed. */
-export function demoConfig(overrides: Partial<BenchConfig> = {}): BenchConfig {
+export function demoConfig(overrides: Partial<TetrisBenchConfig> = {}): TetrisBenchConfig {
   const base = parseBench({
     name: "demo",
     environment: "tetris",
@@ -49,10 +50,10 @@ export function demoConfig(overrides: Partial<BenchConfig> = {}): BenchConfig {
   return { ...base, ...overrides };
 }
 
-export const DEMO: BenchConfig = demoConfig();
+export const DEMO: TetrisBenchConfig = demoConfig();
 
 /** Runs one command; returns the process exit code. */
-export async function main(argv: string[], io: Io, demo: BenchConfig = DEMO): Promise<number> {
+export async function main(argv: string[], io: Io, demo: TetrisBenchConfig = DEMO): Promise<number> {
   const [command, ...rest] = argv;
   if (command === undefined || command === "help") {
     io.out(USAGE);
@@ -151,7 +152,7 @@ async function run(args: Args, io: Io): Promise<number> {
   return play(ins.cfg, ins.entrants, args.out ?? join("runs", "bench", ins.cfg.name), io, paid);
 }
 
-async function runDemo(args: Args, io: Io, demo: BenchConfig): Promise<number> {
+async function runDemo(args: Args, io: Io, demo: TetrisBenchConfig): Promise<number> {
   const entrants = resolveEntrants(demo.models, listSources(), Bun.env);
   const outDir = args.out ?? join("runs", "bench", demo.name);
   const code = await play(demo, entrants, outDir, io, []);
@@ -259,8 +260,9 @@ async function inspect(command: "doctor" | "run", file: string, io: Io): Promise
   try {
     const cfg = await loadBench(file);
     await refreshHealth();
-    const entrants = resolveEntrants(cfg.models, listSources(), io.env ?? Bun.env);
-    const checks = await preflight(entrants, (e) => testModel(e.model ?? models.resolve(e.id)));
+    const entrants = resolveEntrants(cfg.models, cfg.environment === "booking" ? bookingSources() : listSources(), io.env ?? Bun.env);
+    const turn = cfg.environment === "booking" ? bookingCheckTurn() : undefined;
+    const checks = await preflight(entrants, (e) => testModel(e.model ?? models.resolve(e.id)), turn);
     return { cfg, entrants, checks };
   } catch (err) {
     if (!(err instanceof BenchConfigError)) throw err;
@@ -272,15 +274,22 @@ async function inspect(command: "doctor" | "run", file: string, io: Io): Promise
 
 /** Plays every match, writes the manifest and prints the stats of the logs. `paid` lists the live models, whose costs are real. */
 async function play(cfg: BenchConfig, entrants: BenchEntrant[], outDir: string, io: Io, paid: string[]): Promise<number> {
+  const booking = cfg.environment === "booking" ? { tasks: cfg.tasks, lives: cfg.lives, maxSteps: cfg.maxSteps, browser: cfg.browser } : undefined;
   let outcomes: MatchOutcome[];
   try {
     outcomes = await runMatches(planMatches(cfg, entrants), {
       outDir,
-      pace: paceFor(entrants),
+      // A booking bench with the browser on is wall-paced even for mocks, since a real Chromium sets the pace.
+      pace: paceFor(entrants, cfg.environment === "booking" && cfg.browser),
       stopWhenFinished: cfg.stopWhenFinished,
+      ...(booking ? { booking, browser: booking.browser } : {}),
       maxCostUsd: cfg.maxCostUsd,
       paidAgents: paid,
-      agentsFor: (plan) => plan.config.agents.map((spec, i) => agentFor(entrants[i], plan.config, spec, createSource)),
+      agentsFor: (plan) => {
+        // A booking plan builds its own agents from each model's id and the seed; only Tetris uses these.
+        if (plan.environment !== "tetris") return [];
+        return plan.config.agents.map((spec, i) => agentFor(entrants[i], plan.config, spec, createSource));
+      },
       onMatch: (o, index, total) => io.out(`[${index + 1}/${total}] ${o.key}: ${o.status} (${o.unfinished.length} unfinished)`),
     });
   } catch (err) {

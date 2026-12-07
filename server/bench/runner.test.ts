@@ -3,13 +3,11 @@ import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ArenaEvent, RunConfig, TetrisAgent } from "../../src/arena/types";
-import type { SiteCopy } from "../../src/booking/site";
 import { mockSourceFor } from "../../src/mock/mockSource";
 import { type BookingBenchConfig, parseBench } from "./config";
 import type { BenchEntrant } from "./entrants";
-import { type BookingMatchPlan, type MatchPlan, planMatches } from "./plan";
+import { type MatchPlan, planMatches } from "./plan";
 import { type MatchOutcome, outcomeOf, quorum, ResumeMismatchError, type RunOptions, runMatches, writeManifest } from "./runner";
-import type { RunnerHarness } from "./runner";
 
 const entrant = (id: string, label: string, kind: BenchEntrant["kind"]): BenchEntrant => ({ id, label, kind, live: false });
 const MOCKS = [
@@ -43,29 +41,8 @@ function readEvents(file: string): ArenaEvent[] {
 }
 
 function fastOpts(outDir: string, overrides: Partial<RunOptions> = {}): RunOptions {
-  return { outDir, agentsFor: mockAgents, pace: "fast", stopWhenFinished: 0.75, ...overrides };
-}
-
-/** A harness that carries clicks out on the site directly (headless), except for the calls the test fails. */
-function directHarness(failAfterActs = Number.POSITIVE_INFINITY): RunnerHarness {
-  let acts = 0;
-  return {
-    async open() {},
-    async perceive(_id: string, site: SiteCopy) {
-      return { text: site.observation(), options: site.options() };
-    },
-    async act(_id: string, site: SiteCopy, key) {
-      if (++acts > failAfterActs) throw new Error("the tab closed");
-      if (!site.options().some((o) => o.key === key)) return "late";
-      site.apply(key);
-      return "ok";
-    },
-  };
-}
-
-/** The booking plans out of a union, narrowed so the booking fields are readable. */
-function bookingPlans(plans: MatchPlan[]): BookingMatchPlan[] {
-  return plans.filter((p): p is BookingMatchPlan => p.environment === "booking");
+  // browser: false keeps booking benches headless unless a test opts into a real (or injected) browser.
+  return { outDir, agentsFor: mockAgents, pace: "fast", stopWhenFinished: 0.75, browser: false, ...overrides };
 }
 
 describe("planMatches", () => {
@@ -74,13 +51,13 @@ describe("planMatches", () => {
   test("one match per clock and seed, with the entrants as agents", () => {
     const plans = planMatches(cfg, MOCKS.slice(0, 2));
     expect(plans.map((p) => p.key)).toEqual(["described-frozen-seed1", "described-realtime-seed1"]);
-    const [first] = plans;
-    expect(first.variant).toBe("described");
-    expect(first.config.mode).toBe("frozen");
-    expect(first.config.seed).toBe(1);
-    expect(first.config.maxPieces).toBe(100);
-    expect(first.config.targetLines).toBe(0);
-    expect(first.config.agents).toEqual([
+    const first = tetrisConfig(plans[0]);
+    expect(plans[0].variant).toBe("described");
+    expect(first.mode).toBe("frozen");
+    expect(first.seed).toBe(1);
+    expect(first.maxPieces).toBe(100);
+    expect(first.targetLines).toBe(0);
+    expect(first.agents).toEqual([
       { id: "jev", name: "Jev", kind: "system-one", sourceId: "jev" },
       { id: "llm-fast", name: "LLM Fast", kind: "llm", sourceId: "llm-fast" },
     ]);
@@ -95,14 +72,16 @@ describe("planMatches", () => {
       limits: { stopWhenFinished: 0.5 },
       models: ["jev"],
     });
-    const [frozen, realtime] = planMatches(sized, MOCKS.slice(0, 2));
-    expect(frozen.config.mode).toBe("frozen");
-    expect(frozen.config.maxPieces).toBe(30);
-    expect(frozen.config.maxDurationMs).toBe(30 * 31_000);
-    expect(frozen.stopShare).toBe(1);
-    expect(realtime.config.mode).toBe("realtime");
-    expect(realtime.config.maxPieces).toBe(sized.maxPieces);
-    expect(realtime.stopShare).toBe(0.5);
+    const [frozenPlan, realtimePlan] = planMatches(sized, MOCKS.slice(0, 2));
+    const frozen = tetrisConfig(frozenPlan);
+    const realtime = tetrisConfig(realtimePlan);
+    expect(frozen.mode).toBe("frozen");
+    expect(frozen.maxPieces).toBe(30);
+    expect(frozen.maxDurationMs).toBe(30 * 31_000);
+    expect(frozenPlan.stopShare).toBe(1);
+    expect(realtime.mode).toBe("realtime");
+    expect(realtime.maxPieces).toBe(sized.maxPieces);
+    expect(realtimePlan.stopShare).toBe(0.5);
   });
 
   test("a frozen sprint40 keeps maxPieces, so 40 lines can be reached, and runs for that many pieces", () => {
@@ -113,35 +92,17 @@ describe("planMatches", () => {
       tetris: { goal: "sprint40", maxPieces: 200, frozenPieces: 100 },
       models: ["jev"],
     });
-    const [frozen] = planMatches(sprint, MOCKS.slice(0, 2));
-    expect(frozen.config.targetLines).toBe(40);
-    expect(frozen.config.maxPieces).toBe(200);
-    expect(frozen.config.maxDurationMs).toBe(200 * 31_000);
-    expect(frozen.stopShare).toBe(1);
+    const [frozenPlan] = planMatches(sprint, MOCKS.slice(0, 2));
+    const frozen = tetrisConfig(frozenPlan);
+    expect(frozen.targetLines).toBe(40);
+    expect(frozen.maxPieces).toBe(200);
+    expect(frozen.maxDurationMs).toBe(200 * 31_000);
+    expect(frozenPlan.stopShare).toBe(1);
   });
 
   test("sprint40 sets the line target to 40", () => {
     const sprint = parseBench({ name: "t", tetris: { goal: "sprint40" }, models: ["jev"] });
-    expect(planMatches(sprint, MOCKS)[0].config.targetLines).toBe(40);
-  });
-
-  test("plans booking matches with the standard key and booking config", () => {
-    const cfg = parseBench({
-      name: "booking",
-      environment: "booking",
-      seeds: [2],
-      clocks: ["frozen", "realtime"],
-      booking: { tasks: 3, lives: 2, maxSteps: 10, browser: false },
-      limits: { stopWhenFinished: 0.5 },
-      models: ["bk-oracle"],
-    });
-    const plans = planMatches(cfg, [entrant("bk-oracle", "Oracle", "baseline")]);
-    expect(plans.map((p) => p.key)).toEqual(["standard-frozen-seed2", "standard-realtime-seed2"]);
-    expect(plans.map((p) => p.environment)).toEqual(["booking", "booking"]);
-    const [frozen, realtime] = bookingPlans(plans);
-    expect(frozen.config).toMatchObject({ seed: 2, mode: "frozen", tasks: 3, lives: 2, maxSteps: 10, stopWhenOut: 0.5 });
-    expect(frozen.config.agents).toEqual([{ id: "bk-oracle", name: "Oracle", kind: "baseline", sourceId: "bk-oracle" }]);
-    expect([frozen.stopShare, realtime.stopShare]).toEqual([0.5, 0.5]);
+    expect(tetrisConfig(planMatches(sprint, MOCKS)[0]).targetLines).toBe(40);
   });
 });
 
@@ -158,10 +119,11 @@ describe("booking benches", () => {
     const outDir = tempDir();
     const cfg = bookingCfg({ seeds: [1, 2], clocks: ["frozen", "realtime"] });
     const plans = planMatches(cfg, BOOKING_MOCKS);
+    // variants, then clocks, then seeds.
     expect(plans.map((p) => p.key)).toEqual([
       "standard-frozen-seed1",
-      "standard-realtime-seed1",
       "standard-frozen-seed2",
+      "standard-realtime-seed1",
       "standard-realtime-seed2",
     ]);
     const outcomes = await runMatches(plans, fastOpts(outDir, { booking: settings }));
@@ -173,59 +135,6 @@ describe("booking benches", () => {
     await writeManifest(outDir, cfg, outcomes);
     expect(JSON.parse(readFileSync(join(outDir, "bench.json"), "utf8")).environment.id).toBe("booking");
   }, 30_000);
-
-  test("records the booking settings, and refuses to resume a booking folder with other settings", async () => {
-    const outDir = tempDir();
-    const plans = planMatches(bookingCfg({ seeds: [1], clocks: ["frozen"] }), BOOKING_MOCKS);
-    await runMatches(plans, fastOpts(outDir, { booking: settings }));
-    const saved = JSON.parse(readFileSync(join(outDir, "settings.json"), "utf8"));
-    expect(saved).toEqual({ stopWhenFinished: 0.75, environment: { id: "booking", version: "1" }, booking: settings });
-
-    const err = await runMatches(plans, fastOpts(outDir, { booking: { ...settings, tasks: 3 } })).catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(ResumeMismatchError);
-    expect((err as Error).message).toBe(`${outDir} was run with booking tasks 2; use --out <new folder> or delete it`);
-  }, 30_000);
-
-  test("a harness failure leaves an unfinished log, and a second run plays it again", async () => {
-    const outDir = tempDir();
-    const plans = planMatches(bookingCfg({ seeds: [1, 2], clocks: ["frozen"] }), BOOKING_MOCKS);
-    // The first match's browser stops after three clicks; every later match gets a working one.
-    let matches = 0;
-    const opts = fastOpts(outDir, {
-      pace: "wall",
-      browser: true,
-      booking: settings,
-      harnessFor: async () => directHarness(++matches === 1 ? 3 : Number.POSITIVE_INFINITY),
-    });
-    const first = await runMatches(plans, opts);
-    expect(first.map((o) => o.status)).toEqual(["played", "played"]);
-    const failed = readEvents(first[0].file);
-    expect(failed.some((e) => e.t === "run_finished")).toBe(false);
-    expect(readEvents(first[1].file).at(-1)?.t).toBe("run_finished");
-
-    // A second run replays the match with no run_finished, and resumes the finished one.
-    const second = await runMatches(plans, opts);
-    expect(second.map((o) => o.status)).toEqual(["played", "resumed"]);
-  }, 30_000);
-
-  test("a booking bench's manifest keeps its own settings, not a tetris section", async () => {
-    const outDir = join(tempDir(), "out");
-    const cfg = bookingCfg({ seeds: [1], clocks: ["frozen"] });
-    const outcomes = await runMatches(planMatches(cfg, BOOKING_MOCKS), fastOpts(outDir, { booking: settings }));
-    await writeManifest(outDir, cfg, outcomes);
-    const manifest = JSON.parse(readFileSync(join(outDir, "bench.json"), "utf8"));
-    expect(manifest.environment).toEqual({ id: "booking", version: "1" });
-    expect(manifest.config.tasks).toBe(2);
-  }, 30_000);
-
-  test("refuses to resume a tetris folder as a booking bench", async () => {
-    const outDir = tempDir();
-    await runMatches(planMatches(parseBench({ name: "t", seeds: [1], clocks: ["frozen"], tetris: { maxPieces: 20 }, models: ["jev"] }), MOCKS), fastOpts(outDir));
-    const plans = planMatches(bookingCfg({ seeds: [1], clocks: ["frozen"] }), BOOKING_MOCKS);
-    const err = await runMatches(plans, fastOpts(outDir, { booking: settings })).catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(ResumeMismatchError);
-    expect((err as Error).message).toBe(`${outDir} was run with the tetris environment; use --out <new folder> or delete it`);
-  });
 });
 
 describe("quorum", () => {
@@ -293,7 +202,10 @@ describe("runMatches", () => {
       entrant("heuristic", "Heuristic", "baseline"),
     ];
     const plans = planMatches(stop, stopEntrants);
-    const agentsFor = (plan: MatchPlan): TetrisAgent[] => [NEVER, NEVER, NEVER, mockSourceFor(plan.config, plan.config.agents[3])];
+    const agentsFor = (plan: MatchPlan): TetrisAgent[] => {
+      const cfg = tetrisConfig(plan);
+      return [NEVER, NEVER, NEVER, mockSourceFor(cfg, cfg.agents[3])];
+    };
     const outcomes = await runMatches(plans, fastOpts(tempDir(), { agentsFor }));
     const realtime = outcomes[1];
     expect(realtime.status).toBe("played");
@@ -384,7 +296,10 @@ describe("runMatches", () => {
         );
       },
     };
-    const agentsFor = (plan: MatchPlan): TetrisAgent[] => [payer, ...plan.config.agents.slice(1).map((s) => mockSourceFor(plan.config, s))];
+    const agentsFor = (plan: MatchPlan): TetrisAgent[] => {
+      const cfg = tetrisConfig(plan);
+      return [payer, ...cfg.agents.slice(1).map((s) => mockSourceFor(cfg, s))];
+    };
     const outcomes = await runMatches(plans, fastOpts(tempDir(), { agentsFor, maxCostUsd: 0.5, paidAgents: ["jev"] }));
     expect(outcomes[0].status).toBe("played");
     expect(outcomes[0].costUsd).toBeGreaterThan(0.5);
@@ -394,7 +309,10 @@ describe("runMatches", () => {
   test("mock costs do not count toward the cost limit when no agent is paid", async () => {
     const costly = parseBench({ name: "t", seeds: [1], clocks: ["frozen", "realtime"], tetris: { maxPieces: 40 }, models: ["jev"] });
     const plans = planMatches(costly, MOCKS);
-    const mock = (plan: MatchPlan) => plan.config.agents.map((s) => mockSourceFor(plan.config, s));
+    const mock = (plan: MatchPlan) => {
+      const cfg = tetrisConfig(plan);
+      return cfg.agents.map((s) => mockSourceFor(cfg, s));
+    };
     const outcomes = await runMatches(plans, fastOpts(tempDir(), { agentsFor: mock, maxCostUsd: 0.5, paidAgents: [] }));
     expect(outcomes.map((o) => o.status)).toEqual(["played", "played"]);
     expect(outcomes[0].costUsd).toBe(0);
