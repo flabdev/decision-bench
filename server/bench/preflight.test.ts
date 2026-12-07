@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import type { Turn } from "../../src/core/types";
 import { DEFAULT_BOOKING_CONFIG } from "../../src/booking/types";
+import type { Turn } from "../../src/core/types";
 import type { TestResult } from "../sample";
 import { parseBench } from "./config";
 import type { BenchEntrant } from "./entrants";
-import { type Check, bookingCheckTurn, estimate, formatChecks, formatEstimate, paceFor, preflight } from "./preflight";
+import { bookingCheckTurn, type Check, estimate, formatChecks, formatEstimate, paceFor, preflight } from "./preflight";
 
 const mock: BenchEntrant = { id: "heuristic", label: "Heuristic", kind: "baseline", live: false };
 const live: BenchEntrant = { id: "live-x", label: "Live X", kind: "llm", live: true };
@@ -115,10 +115,14 @@ describe("estimate", () => {
 describe("booking benches", () => {
   test("a booking check sends a booking turn", async () => {
     let seen: Turn | undefined;
-    const checks = await preflight([live], async (_e, turn) => {
-      seen = turn;
-      return result();
-    }, bookingCheckTurn());
+    const checks = await preflight(
+      [live],
+      async (_e, turn) => {
+        seen = turn;
+        return result();
+      },
+      bookingCheckTurn(),
+    );
     expect(checks[0]).toMatchObject({ id: "live-x", ok: true });
     expect(seen?.observation[0]).toMatchObject({ type: "text" });
     expect(seen?.observation[0].text.startsWith("GOAL ")).toBe(true);

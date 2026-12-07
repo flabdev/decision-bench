@@ -1,14 +1,14 @@
 import { chmodSync, copyFileSync, existsSync, mkdirSync, statSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
+import { bookingSources } from "../booking/sources";
 import type { Env } from "../models/env";
 import { testModel } from "../sample";
 import { createSource, listSources, models, refreshHealth } from "../sources";
-import { bookingSources } from "../booking/sources";
 import { CHART_PARTS, type ChartPart, renderChart } from "./chart";
 import { type BenchConfig, BenchConfigError, loadBench, parseBench, type TetrisBenchConfig } from "./config";
 import { agentFor, type BenchEntrant, resolveEntrants } from "./entrants";
 import { planMatches } from "./plan";
-import { type Check, bookingCheckTurn, estimate, formatChecks, formatEstimate, paceFor, preflight } from "./preflight";
+import { bookingCheckTurn, type Check, estimate, formatChecks, formatEstimate, paceFor, preflight } from "./preflight";
 import { type BenchSummary, type ModelSummary, summarizeBench } from "./results";
 import { type MatchOutcome, ResumeMismatchError, runMatches, writeManifest } from "./runner";
 
@@ -144,7 +144,11 @@ async function run(args: Args, io: Io): Promise<number> {
     io.out(`Not started: ${failed} check${failed === 1 ? "" : "s"} failed.`);
     return 1;
   }
-  if (paceFor(ins.entrants) === "wall" && !args.flags.has("--yes") && !(await io.confirm("Start?"))) {
+  if (
+    paceFor(ins.entrants, ins.cfg.environment === "booking" && ins.cfg.browser) === "wall" &&
+    !args.flags.has("--yes") &&
+    !(await io.confirm("Start?"))
+  ) {
     io.out("Not started.");
     return 0;
   }

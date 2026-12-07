@@ -1,6 +1,6 @@
-import { DEFAULT_BOOKING_CONFIG, type BookingConfig, type BookingAgentSpec } from "../../src/booking/types";
 import type { AgentSpec, RunConfig } from "../../src/arena/types";
 import { DEFAULT_CONFIG } from "../../src/arena/types";
+import { type BookingAgentSpec, type BookingConfig, DEFAULT_BOOKING_CONFIG } from "../../src/booking/types";
 import type { BenchConfig, BookingBenchConfig, TetrisBenchConfig } from "./config";
 import type { BenchEntrant } from "./entrants";
 

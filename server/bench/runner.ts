@@ -3,13 +3,13 @@ import { join } from "node:path";
 import type { Server } from "bun";
 import { tetris } from "../../src/arena/environment";
 import type { ArenaEvent, TetrisAgent } from "../../src/arena/types";
-import { BookingMatch, type BookingHarness } from "../../src/booking/simulation";
+import { type BookingHarness, BookingMatch } from "../../src/booking/simulation";
 import type { BookingEvent } from "../../src/booking/types";
 import type { Match } from "../../src/core/types";
 import { isCoreEvent } from "../../src/core/types";
-import { cinemaRoutes } from "../cinema/routes";
 import { BrowserHarness } from "../booking/browser";
 import { bookingAgentFor } from "../booking/sources";
+import { cinemaRoutes } from "../cinema/routes";
 import type { BenchConfig, BenchEnvironment } from "./config";
 import type { BookingMatchPlan, MatchPlan } from "./plan";
 
@@ -203,7 +203,8 @@ function checkBookingSettings(outDir: string, saved: Partial<BookingSettings> | 
 /** A finished log is only reused for the same line-up and settings; anything else is refused and left as it is. */
 function assertSameRun(file: string, events: ArenaEvent[], plan: MatchPlan): void {
   const started = events[0];
-  if (started.t !== "run_started") throw new ResumeMismatchError(`${file} was played with different models or settings; use --out <new folder> or delete it`);
+  if (started.t !== "run_started")
+    throw new ResumeMismatchError(`${file} was played with different models or settings; use --out <new folder> or delete it`);
   // A booking log's run_started carries only the agents (id and name); the rest of its settings live in settings.json.
   const wanted = plan.environment === "booking" ? { agents: plan.config.agents.map(({ id, name }) => ({ id, name })) } : plan.config;
   if (JSON.stringify(started.config) !== JSON.stringify(wanted)) {
@@ -279,7 +280,11 @@ async function launchHarness(plan: BookingMatchPlan, opts: RunOptions, baseUrl: 
   if (!(opts.browser ?? true)) return null;
   const inner: RunnerHarness = opts.harnessFor
     ? await opts.harnessFor(plan)
-    : await BrowserHarness.launch(baseUrl!, plan.config.agents.map((a) => a.id), { headed: false, live: false });
+    : await BrowserHarness.launch(
+        baseUrl!,
+        plan.config.agents.map((a) => a.id),
+        { headed: false, live: false },
+      );
   return { guarded: new MatchHarness(inner), close: inner.close?.bind(inner) };
 }
 

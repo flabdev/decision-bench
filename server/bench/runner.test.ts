@@ -120,12 +120,7 @@ describe("booking benches", () => {
     const cfg = bookingCfg({ seeds: [1, 2], clocks: ["frozen", "realtime"] });
     const plans = planMatches(cfg, BOOKING_MOCKS);
     // variants, then clocks, then seeds.
-    expect(plans.map((p) => p.key)).toEqual([
-      "standard-frozen-seed1",
-      "standard-frozen-seed2",
-      "standard-realtime-seed1",
-      "standard-realtime-seed2",
-    ]);
+    expect(plans.map((p) => p.key)).toEqual(["standard-frozen-seed1", "standard-frozen-seed2", "standard-realtime-seed1", "standard-realtime-seed2"]);
     const outcomes = await runMatches(plans, fastOpts(outDir, { booking: settings }));
     expect(outcomes.map((o) => o.status)).toEqual(["played", "played", "played", "played"]);
     for (const plan of plans) {

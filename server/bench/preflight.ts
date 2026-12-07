@@ -1,11 +1,11 @@
 import { DEFAULT_CONFIG } from "../../src/arena/types";
-import type { Turn } from "../../src/core/types";
 import { INSTRUCTIONS } from "../../src/booking/simulation";
 import { SiteCopy } from "../../src/booking/site";
 import { makeTask } from "../../src/booking/tasks";
 import { type BookingTurnDetail, DEFAULT_BOOKING_CONFIG } from "../../src/booking/types";
-import { sampleTurn } from "../sample";
+import type { Turn } from "../../src/core/types";
 import type { TestResult } from "../sample";
+import { sampleTurn } from "../sample";
 import type { BenchConfig } from "./config";
 import type { BenchEntrant } from "./entrants";
 import { frozenPiecesFor } from "./plan";
