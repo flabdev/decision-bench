@@ -73,8 +73,7 @@ export function Results({ view, history, series, mocked, onBack, onRunAgain }: P
           </p>
           <h1 className="results-title">{winner && winner.a.points > 0 ? `${winner.a.name} wins` : "Nobody booked a seat"}</h1>
           <p className="results-rule">
-            Most points wins: 100 for a booking that meets the task, +20 for the aisle, up to +30 for speed. A wrong booking scores 20 and costs a
-            life.
+            Most points wins: 100 for a booking that meets the task, +20 for the aisle. A wrong booking scores 20 and costs a life.
           </p>
         </div>
         <ul className="results-legend" aria-label="Models">
