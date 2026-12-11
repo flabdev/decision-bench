@@ -33,22 +33,22 @@
 <text x="780.0" y="470" font-size="13" text-anchor="middle" fill="#898781">10 s</text>
 <text x="80" y="492" font-size="13" fill="#52514e">← Typical answer time, log scale (faster is better)</text>
 <rect x="561.0" y="207.8" width="14.4" height="14.4" rx="2" fill="#eb6834"><title>GPT-6.1 Sol: 78% good moves, 2.5 s</title></rect>
-<text x="583.2" y="219" font-size="14" fill="#0b0b0b">GPT-6.1 Sol</text>
 <rect x="713.2" y="228.7" width="14.4" height="14.4" rx="2" fill="#eb6834"><title>Claude Opus 5.5: 71% good moves, 6.8 s</title></rect>
-<text x="735.4" y="239.8974358974359" font-size="14" fill="#0b0b0b">Claude Opus 5.5</text>
-<circle cx="248.0" cy="255.8" r="8" fill="#2a78d6"><title>Strands Decider E4B…: 65% good moves, 302 ms</title></circle>
-<text x="263.0" y="259.8333333333333" font-size="14" fill="#0b0b0b">Strands Decider E4B…</text>
+<circle cx="248.0" cy="255.8" r="8" fill="#2a78d6"><title>Strands Decider E4B v2: 65% good moves, 302 ms</title></circle>
 <circle cx="223.4" cy="270.0" r="8" fill="#2a78d6"><title>Jev: 60% good moves, 257 ms</title></circle>
-<text x="238.4" y="274" font-size="14" fill="#0b0b0b">Jev</text>
 <rect x="464.8" y="290.3" width="14.4" height="14.4" rx="2" fill="#eb6834"><title>Claude Haiku 5.5: 51% good moves, 1.3 s</title></rect>
-<text x="487.0" y="301.5" font-size="14" fill="#0b0b0b">Claude Haiku 5.5</text>
 <circle cx="269.3" cy="325.0" r="8" fill="#2a78d6"><title>Cloudflare Clef: 42% good moves, 347 ms</title></circle>
-<text x="284.3" y="329" font-size="14" fill="#0b0b0b">Cloudflare Clef</text>
-<circle cx="239.9" cy="369.9" r="8" fill="#2a78d6"><title>Strands Decider E2B…: 27% good moves, 286 ms</title></circle>
-<text x="254.9" y="373.88095238095235" font-size="14" fill="#0b0b0b">Strands Decider E2B…</text>
-<circle cx="250.1" cy="377.9" r="8" fill="#2a78d6"><title>Strands Decider 2B …: 24% good moves, 306 ms</title></circle>
-<text x="265.1" y="398.875" font-size="14" fill="#0b0b0b">Strands Decider 2B …</text>
+<circle cx="239.9" cy="369.9" r="8" fill="#2a78d6"><title>Strands Decider E2B v2: 27% good moves, 286 ms</title></circle>
+<circle cx="250.1" cy="377.9" r="8" fill="#2a78d6"><title>Strands Decider 2B v1: 24% good moves, 306 ms</title></circle>
 <circle cx="248.5" cy="445.0" r="8" fill="#2a78d6"><title>Laya 0.4.8: 2% good moves, 303 ms</title></circle>
+<text x="583.2" y="219" font-size="14" fill="#0b0b0b">GPT-6.1 Sol</text>
+<text x="735.4" y="239.8974358974359" font-size="14" fill="#0b0b0b">Claude Opus 5.5</text>
+<text x="263.0" y="259.8333333333333" font-size="14" fill="#0b0b0b">Strands Decider E4B v2</text>
+<text x="183.2" y="274" font-size="14" fill="#0b0b0b">Jev</text>
+<text x="487.0" y="301.5" font-size="14" fill="#0b0b0b">Claude Haiku 5.5</text>
+<text x="284.3" y="329" font-size="14" fill="#0b0b0b">Cloudflare Clef</text>
+<text x="254.9" y="356.88095238095235" font-size="14" fill="#0b0b0b">Strands Decider E2B v2</text>
+<text x="265.1" y="381.875" font-size="14" fill="#0b0b0b">Strands Decider 2B v1</text>
 <text x="263.5" y="449" font-size="14" fill="#0b0b0b">Laya 0.4.8</text>
 <text x="24" y="524" font-size="13" fill="#898781">Deadline Tetris · 3 Live runs, up to 2 minutes each · 3 Paused runs, 40 pieces each · no error bars yet</text>
 </svg>
