@@ -41,6 +41,7 @@ function fixture(overrides: Partial<BenchSummary> = {}): BenchSummary {
     seeds: 2,
     frozenPieces: 30,
     realtimeSeconds: 120,
+    tasksPerRun: null,
     deadlines: { maxMs: 19500, minMs: 500 },
     games: { frozen: 2, realtime: 2 },
     totalCostUsd: 2.4216,
@@ -226,8 +227,14 @@ describe("renderChart", () => {
       ],
     });
     const svg = both(summary, "light");
-    const ys = ["Strands Decider", "Laya"].map((n) => Number(svg.match(new RegExp(`y="([\\d.]+)" font-size="14" fill="[^"]+">${n}</text>`))?.[1]));
-    expect(Math.abs(ys[0] - ys[1])).toBeGreaterThanOrEqual(17);
+    // Each label's box: from its x, as wide as its text in a wide (0.6 em) font, one 17 px line tall.
+    const [a, b] = ["Strands Decider", "Laya"].map((n) => {
+      const m = svg.match(new RegExp(`<text x="([\\d.]+)" y="([\\d.]+)" font-size="14" fill="[^"]+">${n}</text>`));
+      return { x: Number(m?.[1]), y: Number(m?.[2]), w: n.length * 14 * 0.6 };
+    });
+    const apartVertically = Math.abs(a.y - b.y) >= 17;
+    const apartHorizontally = a.x + a.w <= b.x || b.x + b.w <= a.x;
+    expect(apartVertically || apartHorizontally).toBe(true);
   });
 
   test("a model without a good-move rate gets a bar but no mark", () => {
@@ -273,11 +280,21 @@ describe("renderChart", () => {
     expect(svg).toContain(">—</text>");
   });
 
-  test("a long label is truncated to 19 characters and an ellipsis", () => {
-    const long = `${"x".repeat(20)}${"y".repeat(20)}`;
+  test("a long label is truncated to 21 characters and an ellipsis", () => {
+    const long = `${"x".repeat(21)}${"y".repeat(20)}`;
     const svg = both(fixture({ models: [model({ id: "long", label: long, kind: "llm" })] }), "light");
-    expect(svg).toContain(`${"x".repeat(19)}…`);
+    expect(svg).toContain(`${"x".repeat(21)}…`);
     expect(svg).not.toContain(`>${long}</text>`);
+  });
+
+  test("a full-length row label fits inside the chart even in a monospace font", () => {
+    // GitHub showed "Strands Decider E4B v2" cut off at the left edge: the row label ends at its x and runs leftwards.
+    const label = "Strands Decider E4B v2";
+    const svg = renderChart(fixture({ models: [model({ id: "s", label, kind: "llm" })] }), "light", "decisions");
+    const row = svg.match(new RegExp(`<text x="([\\d.]+)"[^>]*font-size="(\\d+)"[^>]*>${label}</text>`));
+    expect(row).not.toBeNull();
+    const [x, size] = [Number(row?.[1]), Number(row?.[2])];
+    expect(x - label.length * size * 0.6).toBeGreaterThanOrEqual(8);
   });
 
   test("labels are XML-escaped", () => {
@@ -337,7 +354,7 @@ describe("renderChart", () => {
     expect(svg).toContain(">Fast LLM (mock)</text>");
     expect(svg).toContain("<title>Fast LLM (mock): 50% good moves, 500 ms</title>");
     const long = both(fixture({ models: [model({ id: "m", label: "x".repeat(40), kind: "llm", mock: true })] }), "light");
-    expect(long).toContain(`>${"x".repeat(12)}… (mock)</text>`);
+    expect(long).toContain(`>${"x".repeat(14)}… (mock)</text>`);
   });
 
   test("the chart carries no date", () => {

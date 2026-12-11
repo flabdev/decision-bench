@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="542" viewBox="0 0 1000 542" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" role="img" aria-label="Good-move rate against typical answer time, one mark per model">
+<rect width="1000" height="542" rx="8" fill="#1a1a19"/>
+<text x="24" y="40" font-size="22" font-weight="600" fill="#f0efec">Quality vs speed</text>
+<text x="24" y="66" font-size="14" fill="#898781">How good are the choices, and how fast? Each mark is a model. Best is the top-left corner ↖</text>
+<circle cx="30.0" cy="96.0" r="6" fill="#3987e5"/>
+<text x="44" y="101" font-size="14" fill="#c3c2b7">Decision model</text>
+<rect x="180.4" y="90.6" width="10.8" height="10.8" rx="2" fill="#d95926"/>
+<text x="199.8" y="101" font-size="14" fill="#c3c2b7">Language model</text>
+<text x="80" y="138" font-size="13" fill="#c3c2b7">↑ Good-move rate (higher is better)</text>
+<line x1="80" y1="450" x2="780" y2="450" stroke="#383835" stroke-width="1"/>
+<text x="70" y="454" font-size="13" text-anchor="end" fill="#898781">0%</text>
+<line x1="80" y1="375" x2="780" y2="375" stroke="#2c2c2a" stroke-width="1"/>
+<text x="70" y="379" font-size="13" text-anchor="end" fill="#898781">25%</text>
+<line x1="80" y1="300" x2="780" y2="300" stroke="#2c2c2a" stroke-width="1"/>
+<text x="70" y="304" font-size="13" text-anchor="end" fill="#898781">50%</text>
+<line x1="80" y1="225" x2="780" y2="225" stroke="#2c2c2a" stroke-width="1"/>
+<text x="70" y="229" font-size="13" text-anchor="end" fill="#898781">75%</text>
+<line x1="80" y1="150" x2="780" y2="150" stroke="#2c2c2a" stroke-width="1"/>
+<text x="70" y="154" font-size="13" text-anchor="end" fill="#898781">100%</text>
+<line x1="80.0" y1="150" x2="80.0" y2="450" stroke="#2c2c2a" stroke-width="1"/>
+<text x="80.0" y="470" font-size="13" text-anchor="middle" fill="#898781">100 ms</text>
+<line x1="204.0" y1="150" x2="204.0" y2="450" stroke="#2c2c2a" stroke-width="1"/>
+<text x="204.0" y="470" font-size="13" text-anchor="middle" fill="#898781">200 ms</text>
+<line x1="368.0" y1="150" x2="368.0" y2="450" stroke="#2c2c2a" stroke-width="1"/>
+<text x="368.0" y="470" font-size="13" text-anchor="middle" fill="#898781">500 ms</text>
+<line x1="492.0" y1="150" x2="492.0" y2="450" stroke="#2c2c2a" stroke-width="1"/>
+<text x="492.0" y="470" font-size="13" text-anchor="middle" fill="#898781">1 s</text>
+<line x1="616.0" y1="150" x2="616.0" y2="450" stroke="#2c2c2a" stroke-width="1"/>
+<text x="616.0" y="470" font-size="13" text-anchor="middle" fill="#898781">2 s</text>
+<line x1="780.0" y1="150" x2="780.0" y2="450" stroke="#2c2c2a" stroke-width="1"/>
+<text x="780.0" y="470" font-size="13" text-anchor="middle" fill="#898781">5 s</text>
+<text x="80" y="492" font-size="13" fill="#c3c2b7">← Typical answer time, log scale (faster is better)</text>
+<rect x="571.6" y="142.8" width="14.4" height="14.4" rx="2" fill="#d95926"><title>GPT-6.1 Sol: 100% good moves, 1.6 s</title></rect>
+<rect x="700.0" y="142.8" width="14.4" height="14.4" rx="2" fill="#d95926"><title>Claude Opus 5.5: 100% good moves, 3.3 s</title></rect>
+<circle cx="296.1" cy="211.8" r="8" fill="#3987e5"><title>Cloudflare Clef: 79% good moves, 335 ms</title></circle>
+<circle cx="286.5" cy="237.6" r="8" fill="#3987e5"><title>Strands Decider E4B v2: 71% good moves, 317 ms</title></circle>
+<circle cx="256.7" cy="258.8" r="8" fill="#3987e5"><title>Jev: 64% good moves, 268 ms</title></circle>
+<rect x="540.2" y="301.7" width="14.4" height="14.4" rx="2" fill="#d95926"><title>Claude Haiku 5.5: 47% good moves, 1.4 s</title></rect>
+<circle cx="265.9" cy="332.2" r="8" fill="#3987e5"><title>Strands Decider E2B v2: 39% good moves, 283 ms</title></circle>
+<circle cx="244.7" cy="443.3" r="8" fill="#3987e5"><title>Laya 0.4.8: 2% good moves, 251 ms</title></circle>
+<circle cx="270.7" cy="450.0" r="8" fill="#3987e5"><title>Strands Decider 2B v1: 0% good moves, 290 ms</title></circle>
+<text x="593.8" y="154" font-size="14" fill="#f0efec">GPT-6.1 Sol</text>
+<text x="722.2" y="154" font-size="14" fill="#f0efec">Claude Opus 5.5</text>
+<text x="311.1" y="215.80407101031693" font-size="14" fill="#f0efec">Cloudflare Clef</text>
+<text x="301.5" y="241.61635638297875" font-size="14" fill="#f0efec">Strands Decider E4B v2</text>
+<text x="271.7" y="262.780487804878" font-size="14" fill="#f0efec">Jev</text>
+<text x="562.4" y="312.90538033395177" font-size="14" fill="#f0efec">Claude Haiku 5.5</text>
+<text x="280.9" y="336.23981900452486" font-size="14" fill="#f0efec">Strands Decider E2B v2</text>
+<text x="145.7" y="447.3333333333333" font-size="14" fill="#f0efec">Laya 0.4.8</text>
+<text x="285.7" y="454" font-size="14" fill="#f0efec">Strands Decider 2B v1</text>
+<text x="24" y="524" font-size="13" fill="#898781">Grab the Seat · 3 Live runs, 12 tasks each · 2 Paused runs, 12 tasks each · no error bars yet</text>
+</svg>

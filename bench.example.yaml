@@ -2,7 +2,7 @@
 
 # Name of this bench: lowercase letters, digits and dashes. Also names its output folder.
 name: my-first-bench
-# The environment to play. Only tetris exists so far.
+# The environment to play: tetris (Deadline Tetris) or booking (Grab the Seat).
 environment: tetris
 # Seeds per match: a number n means 1..n, or give a list such as [7, 9].
 seeds: 5
@@ -10,11 +10,11 @@ seeds: 5
 clocks:
   - frozen
   - realtime
-# Rule variants to run. Tetris has "described" (see tetris.variants in src/arena/environment.ts).
+# Rule variants to run. Tetris has "described"; booking has "standard".
 variants:
   - described
 
-# Tetris match settings.
+# Tetris match settings (environment: tetris only).
 tetris:
   # survive: last as long as possible; sprint40: clear 40 lines as fast as possible.
   goal: survive
@@ -25,6 +25,17 @@ tetris:
   # Pieces every board places in a frozen survive match (10 to 1000); frozen matches play until each board is done.
   frozenPieces: 100
 
+# Grab the Seat match settings (environment: booking only). Delete this section for a Tetris bench.
+# booking:
+#   # Booking tasks per match (1 to 12).
+#   tasks: 12
+#   # Lives a model has: each failed task costs one (1 to 5).
+#   lives: 3
+#   # Steps a model may take on one task before it counts as given up (5 to 100).
+#   maxSteps: 30
+#   # Drive the models through a real Chromium; false reads the site headless.
+#   browser: true
+
 # When a match stops, and an optional spend cap.
 limits:
   # A realtime match stops once this share of its boards are finished: topped out, survived or reached the goal (more than 0, at most 1). Frozen matches play to the end.
@@ -32,7 +43,7 @@ limits:
   # Spend cap for the whole bench, in USD. Off by default; uncomment to set one.
   # maxCostUsd: 5
 
-# Models to compare: 1 to 12 entries. A plain id names a model in models.json, or the
+# Models to compare: 1 to 16 entries. A plain id names a model in models.json, or the
 # mock baseline. An inline model is written out in full.
 models:
   # Mock models: no API calls, no keys needed.

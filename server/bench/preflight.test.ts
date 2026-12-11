@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import { DEFAULT_BOOKING_CONFIG } from "../../src/booking/types";
+import type { Turn } from "../../src/core/types";
 import type { TestResult } from "../sample";
 import { parseBench } from "./config";
 import type { BenchEntrant } from "./entrants";
-import { type Check, estimate, formatChecks, formatEstimate, paceFor, preflight } from "./preflight";
+import { bookingCheckTurn, type Check, estimate, formatChecks, formatEstimate, paceFor, preflight } from "./preflight";
 
 const mock: BenchEntrant = { id: "heuristic", label: "Heuristic", kind: "baseline", live: false };
 const live: BenchEntrant = { id: "live-x", label: "Live X", kind: "llm", live: true };
@@ -107,6 +109,28 @@ describe("estimate", () => {
   test("failed checks are left out of the cost", () => {
     const checks: Check[] = [{ id: "live-x", label: "Live X", ok: false, detail: "", latencyMs: 300, costUsd: 0.001 }];
     expect(estimate(cfg, [live], checks).maxCostUsd).toBe(0);
+  });
+});
+
+describe("booking benches", () => {
+  test("a booking check sends a booking turn", async () => {
+    let seen: Turn | undefined;
+    const checks = await preflight(
+      [live],
+      async (_e, turn) => {
+        seen = turn;
+        return result();
+      },
+      bookingCheckTurn(),
+    );
+    expect(checks[0]).toMatchObject({ id: "live-x", ok: true });
+    expect(seen?.observation[0]).toMatchObject({ type: "text" });
+    expect(seen?.observation[0].text.startsWith("GOAL ")).toBe(true);
+    expect(seen?.instructions).toContain("Bench Cinemas");
+    // The observation names the first task's page, not a Tetris board.
+    expect(seen?.observation[0].text).toContain("Sign in");
+    expect(seen?.action.options.length).toBeGreaterThan(0);
+    expect(seen?.deadlineMs).toBe(DEFAULT_BOOKING_CONFIG.frozenTimeoutMs);
   });
 });
 

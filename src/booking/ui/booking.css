@@ -1,0 +1,1305 @@
+/* Grab the Seat console. Builds on theme.css: the cobalt ink on paper, with
+   green for a good outcome and red for a bad one. */
+
+:root {
+  --good: #0f8a4f;
+  --good-soft: rgba(15, 138, 79, 0.14);
+  --bad: #d33a2c;
+  --bad-soft: rgba(211, 58, 44, 0.13);
+  --seat-taken: #c4cbe0;
+  --seat-free: var(--sheet);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --good: #3ecf8a;
+    --good-soft: rgba(62, 207, 138, 0.16);
+    --bad: #ff6b5e;
+    --bad-soft: rgba(255, 107, 94, 0.16);
+    --seat-taken: #2a3470;
+  }
+}
+
+:root[data-theme="dark"] {
+  --good: #3ecf8a;
+  --good-soft: rgba(62, 207, 138, 0.16);
+  --bad: #ff6b5e;
+  --bad-soft: rgba(255, 107, 94, 0.16);
+  --seat-taken: #2a3470;
+}
+
+/* The console fills one window, as Tetris does: bar, goal, standings, then
+   the tiles and the side panel share whatever height is left. */
+.page.bk-stage {
+  max-width: none;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  padding-bottom: 12px;
+  overflow: hidden;
+}
+
+/* ---------- top bar ---------- */
+
+.bk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 28px;
+  flex: none;
+}
+
+.bk-brand {
+  margin: 0;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 500;
+  font-size: var(--step-4);
+  color: var(--ink);
+  line-height: 1;
+}
+
+.bk-brand span {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  font-style: normal;
+  font-size: var(--step--1);
+  color: var(--muted);
+  letter-spacing: 0.04em;
+}
+
+.bk-readout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  font-family: var(--font-mono);
+  font-size: var(--step-0);
+  color: var(--muted);
+}
+
+.bk-readout b {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.bk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.bk-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
+  color: var(--muted);
+}
+
+/* Who plays: a dropdown of models, mocks and baselines. */
+.bk-picker {
+  position: relative;
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
+  color: var(--muted);
+}
+
+.bk-picker > summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 4px 8px;
+  border: 1px solid var(--ink);
+  background: var(--sheet);
+  color: var(--text);
+}
+
+.bk-picker > summary::-webkit-details-marker {
+  display: none;
+}
+
+.bk-picker-list {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  right: 0;
+  max-height: 60vh;
+  overflow-y: auto;
+  min-width: 260px;
+  padding: 6px;
+  border: 1px solid var(--ink);
+  background: var(--sheet);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+}
+
+.bk-picker-list h3 {
+  margin: 6px 6px 4px;
+  font-size: var(--step--1);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.bk-picker-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  cursor: pointer;
+  color: var(--text);
+}
+
+.bk-picker-item[data-off] {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.bk-picker-item em {
+  margin-left: auto;
+  font-style: normal;
+  color: var(--muted);
+}
+
+/* ---------- goal ---------- */
+
+.bk-goal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 32px;
+  flex: none;
+  padding: 8px 16px;
+  border: 1px solid var(--ink);
+  background: var(--sheet);
+}
+
+.bk-goal[data-reveal] {
+  border-color: var(--good);
+}
+
+.bk-goal-text {
+  flex: 1 1 520px;
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+}
+
+.bk-goal-text p {
+  margin: 0;
+  font-size: var(--step-1);
+  line-height: 1.3;
+}
+
+.bk-goal-text b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.bk-goal-label {
+  flex: none;
+  padding: 2px 8px;
+  background: var(--ink);
+  color: var(--sheet);
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.bk-goal-clock {
+  flex: 0 1 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: var(--step-0);
+  color: var(--muted);
+}
+
+.bk-goal-clock b {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.bk-goal-bar {
+  height: 6px;
+  background: var(--ink-faint);
+}
+
+.bk-goal-bar span {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+}
+
+.bk-goal-done {
+  color: var(--good);
+  font-size: var(--step-1);
+}
+
+.bk-why {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bk-status b {
+  white-space: nowrap;
+}
+
+/* ---------- legend ---------- */
+
+.bk-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
+  color: var(--muted);
+}
+
+.bk-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bk-legend .bk-seat {
+  width: 14px;
+  animation: none;
+}
+
+/* ---------- main layout ---------- */
+
+.bk-main {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 14px;
+}
+
+/* The tiles' space; FitGrid measures it and sizes the grid to fill it. */
+.bk-grid-box {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.bk-grid {
+  display: grid;
+  justify-content: center;
+  align-content: center;
+  height: 100%;
+}
+
+@media (max-width: 1100px) {
+  .page.bk-stage {
+    height: auto;
+    overflow: visible;
+  }
+  .bk-main {
+    grid-template-columns: 1fr;
+  }
+  .bk-grid-box {
+    height: 85vh;
+  }
+}
+
+/* ---------- live standings (the Tetris score strip) ---------- */
+
+.bk-strip {
+  height: calc(56px * var(--strip-rows, 1));
+}
+
+.bk-strip .score-slot {
+  height: 56px;
+}
+
+.bk-strip[data-dense] {
+  height: calc(40px * var(--strip-rows, 1));
+}
+
+.bk-strip[data-dense] .score-slot {
+  height: 40px;
+}
+
+.bk-strip .score-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bk-strip .score-metric {
+  font-size: var(--step-0);
+}
+
+.score-slot[data-hl] {
+  background: var(--ink-faint);
+}
+
+.bk-strip[data-dense] .score-slot {
+  gap: 6px;
+  padding: 0 8px;
+}
+
+.bk-strip[data-dense] .score-rank {
+  font-size: var(--step-1);
+}
+
+.bk-strip[data-dense] .score-name {
+  font-size: var(--step-0);
+}
+
+.bk-strip[data-dense] .score-sub {
+  display: none;
+}
+
+/* ---------- a model's tile ---------- */
+
+.bk-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  padding: 8px 10px;
+  border: 1px solid var(--ink-soft);
+  background: var(--sheet);
+  transition:
+    border-color 0.25s,
+    background-color 0.25s,
+    opacity 0.25s;
+}
+
+.bk-tile[data-hl] {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.bk-tile[data-tone="booked"] {
+  border-color: var(--good);
+  background: linear-gradient(var(--good-soft), var(--good-soft)), var(--sheet);
+}
+
+.bk-tile[data-tone="failed"] {
+  border-color: var(--bad);
+  background: linear-gradient(var(--bad-soft), var(--bad-soft)), var(--sheet);
+}
+
+.bk-tile[data-tone="out"] {
+  opacity: 0.45;
+}
+
+.bk-tile[data-lost] {
+  animation: bk-shake 0.35s;
+}
+
+@keyframes bk-shake {
+  25% {
+    transform: translateX(-3px);
+  }
+  75% {
+    transform: translateX(3px);
+  }
+}
+
+.bk-tile-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: var(--step-0);
+}
+
+.bk-rank {
+  min-width: 1.6em;
+  color: var(--muted);
+  font-size: var(--step--1);
+}
+
+.bk-mark {
+  color: var(--ink);
+}
+
+.bk-mark[data-kind="baseline"] {
+  color: var(--muted);
+}
+
+.bk-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+
+.bk-lives span {
+  color: var(--ink-faint);
+}
+
+.bk-lives span[data-on] {
+  color: var(--bad);
+}
+
+.bk-points {
+  min-width: 3.2ch;
+  text-align: right;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.bk-steps {
+  display: flex;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.bk-steps li {
+  flex: 1;
+  white-space: nowrap;
+  padding: 2px 0;
+  text-align: center;
+  color: var(--muted);
+  border-bottom: 3px solid var(--ink-faint);
+}
+
+.bk-steps li[data-state="done"] {
+  color: var(--ink);
+  border-bottom-color: var(--ink-soft);
+}
+
+.bk-steps li[data-state="now"] {
+  color: var(--ink);
+  font-weight: 500;
+  border-bottom-color: var(--ink);
+}
+
+.bk-tile[data-tone="booked"] .bk-steps li[data-state] {
+  color: var(--good);
+  border-bottom-color: var(--good);
+}
+
+/* ---------- the seat map ---------- */
+
+.bk-tile-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.bk-map-box {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: zoom-in;
+}
+
+.bk-map {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bk-tile-stats {
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.bk-tile-stats b {
+  font-weight: 500;
+  color: var(--text);
+}
+
+/* Small tiles keep the picture and the status; the numbers are in the strip and the results. */
+.bk-tile {
+  container-type: inline-size;
+}
+
+@container (max-width: 250px) {
+  .bk-tile-stats {
+    display: none;
+  }
+  .bk-steps {
+    font-size: 0.56rem;
+    letter-spacing: 0;
+  }
+}
+
+.bk-status {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.bk-status > * {
+  flex: none;
+}
+
+.bk-status > .bk-last,
+.bk-status > .bk-why {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bk-seats {
+  opacity: 0.4;
+}
+
+.bk-screen {
+  flex: none;
+  height: 16px;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  text-align: center;
+  color: var(--muted);
+  border-top: 2px solid var(--ink-soft);
+  border-radius: 50% 50% 0 0 / 8px 8px 0 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bk-map[data-wrong] .bk-screen {
+  color: var(--bad);
+  border-top-color: var(--bad);
+}
+
+.bk-map:not([data-looking]) .bk-seats {
+  opacity: 0.4;
+}
+
+.bk-seats {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: repeat(6, minmax(0, 1fr));
+  gap: 3px;
+  align-items: stretch;
+}
+
+.bk-seats .bk-seat {
+  aspect-ratio: auto;
+  min-height: 0;
+}
+
+.bk-row-label {
+  width: 1.2em;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  color: var(--muted);
+}
+
+.bk-seat {
+  aspect-ratio: 1.15;
+  border: 1px solid var(--ink-soft);
+  border-radius: 3px 3px 1px 1px;
+  background: var(--seat-free);
+  transition:
+    background-color 0.2s,
+    border-color 0.2s;
+}
+
+.bk-seat[data-fee][data-state="free"],
+.bk-seat[data-fee][data-state="over"] {
+  border-style: dashed;
+}
+
+.bk-seat[data-state="over"] {
+  border-color: var(--ink-faint);
+  background: repeating-linear-gradient(135deg, transparent 0 3px, var(--ink-faint) 3px 4px);
+}
+
+.bk-seat[data-state="taken"] {
+  border-color: transparent;
+  background: var(--seat-taken);
+}
+
+.bk-seat[data-state="flash"] {
+  border-color: var(--muted);
+  background: var(--muted);
+  animation: bk-pop 0.5s;
+}
+
+.bk-seat[data-state="lost"] {
+  border-color: var(--bad);
+  background: var(--bad);
+  animation: bk-pop 0.5s;
+}
+
+.bk-seat[data-state="selected"] {
+  border-color: var(--ink);
+  background: var(--ink-soft);
+}
+
+.bk-seat[data-state="held"] {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+
+.bk-seat[data-state="booked"] {
+  border-color: var(--good);
+  background: var(--good);
+}
+
+@keyframes bk-pop {
+  from {
+    transform: scale(1.5);
+  }
+}
+
+.bk-hold {
+  position: relative;
+  height: 14px;
+  background: var(--ink-faint);
+}
+
+.bk-hold span {
+  display: block;
+  height: 100%;
+  background: var(--ink-soft);
+}
+
+.bk-hold em {
+  position: absolute;
+  inset: 0;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-style: normal;
+  line-height: 14px;
+  text-align: center;
+  color: var(--text);
+}
+
+.bk-sitetime {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: var(--muted);
+  text-align: right;
+}
+
+/* ---------- what the model is doing ---------- */
+
+.bk-tile-foot {
+  min-height: 24px;
+}
+
+.bk-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
+  color: var(--muted);
+}
+
+.bk-status b {
+  font-weight: 500;
+  color: var(--text);
+}
+
+.bk-last {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bk-ms {
+  margin-left: auto;
+}
+
+.bk-status[data-tone="best"] b,
+.bk-status[data-tone="fine"] b {
+  color: var(--good);
+}
+
+.bk-status[data-tone="harmful"] b {
+  color: var(--bad);
+}
+
+.bk-status[data-tone="wasted"] b {
+  color: var(--muted);
+}
+
+.bk-status[data-tone="thinking"] b {
+  color: var(--ink);
+}
+
+.bk-plus {
+  margin-left: auto;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.bk-dots {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ink);
+  animation: bk-pulse 0.9s infinite;
+}
+
+@keyframes bk-pulse {
+  50% {
+    opacity: 0.2;
+  }
+}
+
+/* ---------- side panel ---------- */
+
+.bk-side {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+}
+
+.bk-chart-panel {
+  flex: 1 1 220px;
+  min-height: 170px;
+  display: flex;
+  flex-direction: column;
+}
+
+.bk-side-chart {
+  position: relative;
+  flex: 1;
+  min-height: 120px;
+}
+
+.bk-side-chart > .recharts-responsive-container {
+  position: absolute !important;
+  inset: 0;
+}
+
+.bk-feed-panel {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.bk-panel {
+  padding: 10px 12px;
+  border: 1px solid var(--ink-soft);
+  background: var(--sheet);
+}
+
+.bk-panel h2 {
+  margin: 0 0 8px;
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.bk-facts {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--step-0);
+}
+
+.bk-facts div {
+  display: flex;
+  gap: 12px;
+}
+
+.bk-facts dt {
+  flex: none;
+  width: 7.5em;
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
+  color: var(--muted);
+}
+
+.bk-facts dd {
+  margin: 0;
+}
+
+.bk-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
+  line-height: 1.4;
+}
+
+.bk-feed li {
+  animation: bk-in 0.3s;
+}
+
+.bk-feed li[data-tone="best"] {
+  color: var(--good);
+}
+
+.bk-feed li[data-tone="harmful"] {
+  color: var(--bad);
+}
+
+.bk-feed li[data-tone="neutral"] {
+  color: var(--muted);
+}
+
+@keyframes bk-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* ---------- intro and results ---------- */
+
+.bk-intro {
+  max-width: 1100px;
+  padding: 40px 0;
+}
+
+.bk-kicker {
+  margin: 0 0 8px;
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+
+.bk-intro-title {
+  margin: 0 0 16px;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 500;
+  font-size: var(--step-4);
+  color: var(--ink);
+  line-height: 1.15;
+}
+
+.bk-intro p {
+  max-width: 70ch;
+}
+
+.bk-intro-list {
+  max-width: 70ch;
+  padding-left: 1.2em;
+}
+
+.bk-intro-list li {
+  margin-bottom: 6px;
+}
+
+.bk-dim {
+  color: var(--muted);
+  font-size: var(--step-0);
+}
+
+/* ---------- real browser ---------- */
+
+.bk-tile-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bk-tile-foot .bk-status {
+  flex: 1;
+  min-width: 0;
+}
+
+.bk-status[data-tone="browser"] b {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.bk-error {
+  color: var(--bad);
+  font-family: var(--font-mono);
+  font-size: var(--step-0);
+}
+
+.bk-starting {
+  padding: 40px 0;
+}
+
+.bk-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  background: rgba(9, 14, 43, 0.55);
+}
+
+.bk-modal-box {
+  width: min(1240px, 94vw);
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--sheet);
+  border: 1px solid var(--ink);
+}
+
+.bk-modal-box header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--ink-faint);
+  font-family: var(--font-mono);
+  font-size: var(--step-0);
+}
+
+.bk-modal-box header .btn {
+  margin-left: auto;
+}
+
+.bk-modal-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 12px;
+  padding: 12px;
+  overflow: auto;
+}
+
+.bk-modal-body img {
+  width: 100%;
+  border: 1px solid var(--ink-faint);
+  background: #fff;
+}
+
+.bk-clicks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bk-clicks li {
+  display: flex;
+  gap: 8px;
+  border-bottom: 1px dotted var(--ink-faint);
+  padding-bottom: 3px;
+}
+
+.bk-clicks li span {
+  flex: 1;
+}
+
+.bk-clicks li em {
+  font-style: normal;
+  color: var(--muted);
+}
+
+.bk-clicks li[data-tone="best"],
+.bk-clicks li[data-tone="fine"] {
+  color: var(--good);
+}
+
+.bk-clicks li[data-tone="harmful"] {
+  color: var(--bad);
+}
+
+.bk-clicks li[data-tone="wasted"] {
+  color: var(--muted);
+}
+
+/* ---------- live browser tabs ---------- */
+
+.bk-live-box {
+  position: relative;
+  display: block;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+  overflow: hidden;
+}
+
+.bk-live-box:hover .bk-live {
+  outline: 2px solid var(--ink);
+}
+
+.bk-live {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  visibility: hidden;
+}
+
+.bk-live[data-ready] {
+  visibility: visible;
+}
+
+.bk-live-wait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.bk-live[data-ready] + .bk-live-wait {
+  display: none;
+}
+
+.bk-modal-body .bk-live {
+  height: auto;
+  aspect-ratio: 780 / 600;
+  border: 1px solid var(--ink-faint);
+  background: #fff;
+}
+
+
+/* ---------- results: the Tetris layout, with the task grid in the fourth card ---------- */
+
+.bk-taskgrid {
+  position: absolute;
+  inset: 0 0 22px;
+  display: grid;
+  grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+  gap: 3px;
+  align-items: stretch;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+}
+
+.bk-tg-head {
+  align-self: end;
+  text-align: center;
+  color: var(--muted);
+}
+
+.bk-tg-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 0.86rem;
+  color: var(--ink);
+}
+
+.bk-tg-cell {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--ink-faint);
+  color: var(--muted);
+}
+
+.bk-tg-cell[data-o="booked"],
+.bk-tg-key [data-o="booked"]::before {
+  background: var(--good-soft);
+  border-color: var(--good);
+  color: var(--good);
+}
+
+.bk-tg-cell[data-o="aisle"],
+.bk-tg-key [data-o="aisle"]::before {
+  background: var(--good);
+  border-color: var(--good);
+  color: var(--sheet);
+}
+
+.bk-tg-cell[data-o="bad-booking"],
+.bk-tg-key [data-o="bad-booking"]::before {
+  background: var(--bad);
+  border-color: var(--bad);
+  color: var(--sheet);
+}
+
+.bk-tg-cell[data-o="missed"],
+.bk-tg-key [data-o="missed"]::before {
+  background: var(--bad-soft);
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+.bk-tg-cell[data-o="none"] {
+  background: repeating-linear-gradient(135deg, transparent 0 4px, var(--ink-faint) 4px 5px);
+}
+
+.bk-tg-key {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -22px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+}
+
+.bk-tg-key li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.bk-tg-key li::before {
+  content: "";
+  width: 11px;
+  height: 11px;
+  border: 1px solid;
+}
+
+/* Fits one window like the Tetris results: the two chart rows share the height
+   left over, and the table scrolls inside its card when there are many models.
+   On a very short window the page scrolls instead (theme.css turns page
+   scrolling off on wide screens, so it is turned back on here). */
+body:has(.bk-results) {
+  overflow: auto;
+}
+
+.page.results.bk-results {
+  height: 100vh;
+  min-height: 680px;
+  overflow: hidden;
+  grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 12px 22px;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.bk-results .results-table {
+  max-height: 34vh;
+  overflow-y: auto;
+  padding-top: 0;
+}
+
+/* Past eight models one window is too small for readable charts: the page
+   grows and scrolls, with each chart tall enough for every model's row. */
+.page.results.bk-results[data-dense] {
+  height: auto;
+  min-height: 100vh;
+  overflow: visible;
+  grid-template-rows: auto minmax(calc(var(--n) * 24px + 110px), auto) minmax(calc(var(--n) * 24px + 130px), auto) auto;
+}
+
+.bk-results[data-dense] .results-table {
+  max-height: none;
+  overflow: visible;
+}
+
+.bk-results .metric-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--sheet);
+}
+
+.bk-results .results-head {
+  padding-bottom: 0;
+}
+
+.bk-results .results-title {
+  font-size: clamp(1.6rem, 4vh, 2.8rem);
+}
+
+.bk-results .results-card {
+  padding: 12px 20px;
+}
+
+.bk-results .race-name,
+.bk-results .race-value {
+  font-size: clamp(0.72rem, 1.5vh, 1rem);
+}
+
+.bk-results .results-head {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.bk-results .results-legend {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  justify-content: flex-start;
+  font-size: var(--step-0);
+}
+
+.bk-results .metric-table th,
+.bk-results .metric-table td {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+
+.bk-tg-cell {
+  font-size: 0.66rem;
+  line-height: 1;
+}
+
+@media (max-width: 1100px) {
+  .page.results.bk-results {
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    grid-template-rows: auto;
+  }
+  .bk-results .results-table {
+    max-height: none;
+  }
+}

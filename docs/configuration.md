@@ -34,8 +34,11 @@ adapter) is in **[docs/models.md](models.md)**.
 |---|---|---|---|
 | `live-jev` | Jev (`jev-latest`), TypeSafe | Decision | `TYPESAFE_API_KEY` |
 | `live-clef` | Cloudflare Clef, Workers AI | Decision | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` |
-| `live-laya` | Laya `typed-decisions`, self-hosted ([self-hosting](self-hosting.md)) | Decision | `LAYA_BASE_URL` (`LAYA_API_KEY` if set on the server) |
-| `live-strands` | AWS Strands Decider 2B, self-hosted (`strands-decider serve`) | Decision | `STRANDS_BASE_URL` |
+| `live-laya` | Laya 0.4.8 `typed-decisions`, self-hosted ([self-hosting](self-hosting.md)) | Decision | `LAYA_BASE_URL` (`LAYA_API_KEY` if set on the server) |
+| `live-laya-05` | Laya 0.5.12 `typed-decisions`, self-hosted | Decision | `LAYA05_BASE_URL` (`LAYA05_API_KEY` if set on the server) |
+| `live-strands` | AWS Strands Decider 2B v1, self-hosted (`strands-decider serve`) | Decision | `STRANDS_BASE_URL` |
+| `live-strands-e2b` | Strands Decider E2B v2 (gemma4) | Decision | `STRANDS_E2B_BASE_URL` |
+| `live-strands-e4b` | Strands Decider E4B v2 (gemma4) | Decision | `STRANDS_E4B_BASE_URL` |
 | `live-llm` | any OpenAI-compatible chat model | Completion | `LLM_MODEL`, `LLM_API_KEY` (`LLM_BASE_URL`, `LLM_LABEL` optional) |
 | `bedrock-gpt` | GPT-6.1 Sol | Bedrock | AWS credentials |
 | `bedrock-opus` | Claude Opus 5.5 | Bedrock | AWS credentials |

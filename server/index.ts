@@ -1,5 +1,9 @@
 import type { BunRequest } from "bun";
+import booking from "../booking.html";
 import index from "../index.html";
+import { createBookingRun, getBookingRun, validateBookingRequest } from "./booking/run";
+import { bookingSources } from "./booking/sources";
+import { cinemaRoutes } from "./cinema/routes";
 import { config } from "./config";
 import { allowedHosts, protect } from "./guard";
 import { modelRoutes } from "./routes/models";
@@ -9,6 +13,13 @@ import { health, listSources, models, refreshHealth } from "./sources";
 // One Bun process serves the React app (bundled from index.html, hot reloaded
 // in development) and the arena API.
 //
+//   GET  /booking               the Grab the Seat console
+//   /cinema/:copy               Bench Cinemas, the booking site the models use (one copy per model per task)
+//   POST /api/booking/runs      start a Grab the Seat run with real browser tabs   body: { sources, mode, seed, tasks }
+//   GET  /api/booking/sources   booking mocks and configured models, with availability
+//   GET  /api/booking/runs/:id/events             the run as it happens (server-sent events)
+//   GET  /api/booking/runs/:id/frames             each model's browser tab, live (server-sent events)
+//   POST /api/booking/runs/:id/stop
 //   GET  /api/sources           decision sources and whether each is usable
 //   /api/models, /api/lineup    configured models and the live line-up (server/routes/models.ts)
 //   POST /api/runs              start a live run        body: RunConfig
@@ -16,6 +27,10 @@ import { health, listSources, models, refreshHealth } from "./sources";
 //   GET  /api/runs/:id/events   server-sent events for a run (catches up first)
 //   GET  /api/runs/:id/log      the run as JSONL, for replay
 //   POST /api/runs/:id/stop     stop a run
+
+const hosts = allowedHosts(config.host, config.allowedHosts);
+// Where the browser tabs find the cinema site: this server, seen from this machine.
+const selfUrl = `http://${["0.0.0.0", "::", ""].includes(config.host) ? "127.0.0.1" : config.host}:${config.port}`;
 
 const server = Bun.serve({
   port: config.port,
@@ -30,6 +45,41 @@ const server = Bun.serve({
   routes: protect(
     {
       "/": index,
+      "/booking": booking,
+      ...cinemaRoutes(hosts),
+
+      "/api/booking/sources": async () => {
+        await refreshHealth();
+        return Response.json(bookingSources());
+      },
+
+      "/api/booking/runs": {
+        POST: async (req: Request) => {
+          try {
+            await refreshHealth(); // a self-hosted model that went away can't start a run
+            const run = await createBookingRun(validateBookingRequest(await req.json()), selfUrl);
+            return Response.json({ id: run.id }, { status: 201 });
+          } catch (err) {
+            return Response.json({ error: err instanceof Error ? err.message : String(err) }, { status: 400 });
+          }
+        },
+      },
+      "/api/booking/runs/:id/events": (req: BunRequest<"/api/booking/runs/:id/events">) => {
+        const run = getBookingRun(req.params.id);
+        return run ? run.stream() : Response.json({ error: "No run with that id" }, { status: 404 });
+      },
+      "/api/booking/runs/:id/frames": (req: BunRequest<"/api/booking/runs/:id/frames">) => {
+        const run = getBookingRun(req.params.id);
+        return run ? run.frameStream() : Response.json({ error: "No run with that id" }, { status: 404 });
+      },
+      "/api/booking/runs/:id/stop": {
+        POST: (req: BunRequest<"/api/booking/runs/:id/stop">) => {
+          const run = getBookingRun(req.params.id);
+          if (!run) return Response.json({ error: "No run with that id" }, { status: 404 });
+          run.stop();
+          return Response.json({ ok: true });
+        },
+      },
 
       "/api/health": () => Response.json({ ok: true }),
 
@@ -82,7 +132,7 @@ const server = Bun.serve({
         },
       },
     },
-    allowedHosts(config.host, config.allowedHosts),
+    hosts,
   ),
 
   fetch() {

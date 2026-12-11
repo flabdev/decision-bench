@@ -62,8 +62,8 @@ const P1_TOP = BODY_TOP + 14;
 const P1_H = 300;
 const P1_BOT = P1_TOP + P1_H;
 const POINT_R = 8;
-/** Bars. */
-const LABEL_W = 170;
+/** Bars. The row labels end at LABEL_W; it fits LABEL_MAX characters of the row font even in a wide fallback font (0.6 em, e.g. monospace), plus a margin. */
+const LABEL_W = 220;
 const BAR_X0 = LABEL_W + 18;
 const ROW_H = 42;
 const BAR_H = 24;
@@ -73,7 +73,8 @@ const SEG_GAP = 2;
 const MIN_VALUE_ROOM = 70;
 /** Approximate advance of one character of the 14 px labels. */
 const CHAR_W = 7.7;
-const LABEL_MAX = 20;
+/** Longest row label before it is cut with an ellipsis: 22 fits "Strands Decider E4B v2". */
+const LABEL_MAX = 22;
 /** Marks a mock row when chart drew it (--allow-mock). */
 const MOCK_TAG = " (mock)";
 const FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif";
@@ -85,7 +86,7 @@ const FS = { title: 22, sub: 14, label: 14, axis: 13, row: 15, footer: 13 };
 /** Candidate ticks of the answer-time axis, in ms. */
 const TIME_TICKS = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000];
 /** Display names of environment ids. */
-const ENVIRONMENTS: Record<string, string> = { tetris: "Deadline Tetris" };
+const ENVIRONMENTS: Record<string, string> = { tetris: "Deadline Tetris", booking: "Grab the Seat" };
 
 const HEADINGS: Record<ChartPart, { title: string; sub: string; aria: string }> = {
   choices: {
@@ -172,22 +173,40 @@ function scatter(rows: ModelSummary[], c: Palette): string[] {
   }
   parts.push(text(PX0, P1_BOT + 42, FS.axis, 400, c.ink2, "← Typical answer time, log scale (faster is better)"));
 
-  // Labels go right of their point; one that would overlap a label already placed moves down a line.
-  const placed: { x: number; y: number; w: number }[] = [];
+  // Every point first, then the labels. Widths assume a wide fallback font, as GitHub may draw these in monospace.
   const ordered = [...points].sort((a, b) => (b.goodMoveRate ?? 0) - (a.goodMoveRate ?? 0));
-  for (const m of ordered) {
-    const kind = kindOf(m);
-    const x = xOf(m.medianMs ?? 0);
-    const y = yOf(m.goodMoveRate ?? 0);
+  const at = ordered.map((m) => ({ m, x: xOf(m.medianMs ?? 0), y: yOf(m.goodMoveRate ?? 0) }));
+  for (const { m, x, y } of at) {
     const tip = `${esc(rowLabel(m))}: ${Math.round(m.goodMoveRate ?? 0)}% good moves, ${duration(m.medianMs ?? 0)}`;
-    parts.push(marker(kind, x, y, POINT_R, c[kind], tip));
+    parts.push(marker(kindOf(m), x, y, POINT_R, c[kindOf(m)], tip));
+  }
+  // Each label takes the first free spot near its point: right of it, left of it, a line up, a line down,
+  // then further out. Free means it covers no other label or point and stays inside the plot.
+  const placed: { x: number; y: number; w: number }[] = [];
+  const spots: [side: "right" | "left", dy: number][] = [
+    ["right", 0],
+    ["left", 0],
+    ["right", -17],
+    ["right", 17],
+    ["left", -17],
+    ["left", 17],
+    ["right", 34],
+    ["right", -34],
+  ];
+  for (const { m, x, y } of at) {
     const label = rowLabel(m);
-    const w = Array.from(label).length * CHAR_W;
-    const lx = x + POINT_R + 7;
-    let ly = y + 4;
-    while (placed.some((p) => Math.abs(p.y - ly) < 17 && lx < p.x + p.w && p.x < lx + w)) ly += 17;
-    placed.push({ x: lx, y: ly, w });
-    parts.push(text(lx.toFixed(1), ly, FS.label, 400, c.ink, label));
+    const w = Array.from(label).length * FS.label * WIDE;
+    // A label's box runs from about 12 px above its baseline to 4 px below it.
+    const free = (lx: number, ly: number) =>
+      lx >= PX0 + 4 &&
+      ly - 12 >= P1_TOP - 8 &&
+      ly + 4 <= P1_BOT + 8 &&
+      !placed.some((p) => Math.abs(p.y - ly) < 17 && lx < p.x + p.w && p.x < lx + w) &&
+      !at.some((o) => o.m !== m && o.x + POINT_R > lx && o.x - POINT_R < lx + w && o.y + POINT_R > ly - 12 && o.y - POINT_R < ly + 4);
+    const candidates = spots.map(([side, dy]) => ({ lx: side === "right" ? x + POINT_R + 7 : x - POINT_R - 7 - w, ly: y + 4 + dy }));
+    const spot = candidates.find((c) => free(c.lx, c.ly)) ?? candidates[0];
+    placed.push({ x: spot.lx, y: spot.ly, w });
+    parts.push(text(spot.lx.toFixed(1), spot.ly, FS.label, 400, c.ink, label));
   }
   return parts;
 }
@@ -315,8 +334,15 @@ function footer(summary: BenchSummary): string[] {
   const clauses = [ENVIRONMENTS[id] ?? summary.environment];
   const live = summary.games.realtime;
   const paused = summary.games.frozen;
-  if (live > 0) clauses.push(`${runs(live, "Live")}${summary.realtimeSeconds === null ? "" : `, up to ${gameLength(summary.realtimeSeconds)} each`}`);
-  if (paused > 0) clauses.push(`${runs(paused, "Paused")}${summary.frozenPieces === null ? "" : `, ${summary.frozenPieces} pieces each`}`);
+  if (id === "booking") {
+    const each = summary.tasksPerRun === null ? "" : `, ${summary.tasksPerRun} tasks each`;
+    if (live > 0) clauses.push(`${runs(live, "Live")}${each}`);
+    if (paused > 0) clauses.push(`${runs(paused, "Paused")}${each}`);
+  } else {
+    if (live > 0)
+      clauses.push(`${runs(live, "Live")}${summary.realtimeSeconds === null ? "" : `, up to ${gameLength(summary.realtimeSeconds)} each`}`);
+    if (paused > 0) clauses.push(`${runs(paused, "Paused")}${summary.frozenPieces === null ? "" : `, ${summary.frozenPieces} pieces each`}`);
+  }
   const left = summary.skipped.length;
   if (left > 0) clauses.push(`${left} unfinished ${left === 1 ? "run" : "runs"} left out`);
   clauses.push("no error bars yet");

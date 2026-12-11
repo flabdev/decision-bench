@@ -112,6 +112,9 @@ If the API rejects strict schemas, set `jsonMode` to `object` or `none`.
 `server/adapters/decision.ts`. For models that score a fixed set of options
 instead of writing text, over the Decisions API (TypeSafe's `/v1/systemone`).
 Jev, Laya's `laya-serve`, Cloudflare Clef and AWS Strands Decider's `strands-decider serve` speak it.
+Built-in models cover two Laya releases (`live-laya`, `live-laya-05`) and the Strands
+Decider family (`live-strands` v1, and the v2 sizes `live-strands-e2b`, `live-strands-e4b`);
+see [self-hosting.md](self-hosting.md) for running them.
 
 ```http
 POST {baseUrl}/v1/systemone

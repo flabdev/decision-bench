@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DEMO, type Io, main } from "./cli";
+import type { BookingBench } from "./bookingResults";
+import { DEMO, type Io, main, replaceModels } from "./cli";
 import { summarizeBench } from "./results";
 
 const EXAMPLE = join(import.meta.dir, "../../bench.example.yaml");
@@ -385,3 +386,33 @@ function renameString(value: unknown, from: string, to: string): unknown {
   }
   return value;
 }
+
+describe("chart --replace", () => {
+  // Only the fields replaceModels reads; the rest of a summary is carried over untouched.
+  const bench = (rows: [string, number][]) =>
+    ({
+      summary: { name: "b", models: rows.map(([id, points]) => ({ id, points })) },
+      results: rows.map(([id, points]) => ({ id, points })),
+    }) as unknown as BookingBench;
+
+  test("a re-run's model replaces that model's row in place, and the others stay", () => {
+    const merged = replaceModels(
+      bench([
+        ["a", 1],
+        ["opus", 2],
+        ["c", 3],
+      ]),
+      bench([["opus", 9]]),
+    );
+    expect(merged.summary.models.map((m) => [m.id, (m as unknown as { points: number }).points])).toEqual([
+      ["a", 1],
+      ["opus", 9],
+      ["c", 3],
+    ]);
+    expect(merged.results.map((r) => [r.id, r.points])).toEqual([
+      ["a", 1],
+      ["opus", 9],
+      ["c", 3],
+    ]);
+  });
+});

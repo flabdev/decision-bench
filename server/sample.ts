@@ -32,11 +32,12 @@ export interface TestResult extends Answer {
 }
 
 /** Sends one decision and waits for the answer (errors and timeouts come back as answers too). */
-export function testModel(model: ModelConfig, turn = sampleTurn()): Promise<TestResult> {
+export function testModel(model: ModelConfig, turn: Turn = sampleTurn()): Promise<TestResult> {
   const offered = new Set(turn.action.options.map((o) => o.id));
   return new Promise((resolve) => {
+    // API adapters read only the text and options of a turn, never its detail, so any environment's turn will do.
     sourceFor(model).request(
-      turn,
+      turn as Turn<TetrisTurnDetail>,
       (answer, _at, latencyMs) => {
         const named = answer.status !== "ok" || offered.has(answer.choice ?? "");
         resolve({

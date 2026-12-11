@@ -7,7 +7,7 @@ dist
 runs/
 .DS_Store
 models.local.json
-.ec2-key.pem
+*.pem
 
 # personal benches stay local
 bench.yaml

@@ -73,17 +73,27 @@ keys are an error, and every error names the field.
 | Field | Default | Meaning |
 |---|---|---|
 | `name` | required | Lowercase letters, digits and dashes, up to 40. Names the default output folder. |
-| `environment` | `tetris` | The environment to play. Only `tetris` (Deadline Tetris) exists so far. |
+| `environment` | `tetris` | The environment to play: `tetris` (Deadline Tetris) or `booking` (Grab the Seat). |
 | `seeds` | `5` | A number `n` means seeds 1 to n (up to 100). Or a list of 1 to 100 different whole numbers, 0 or more, such as `[7, 9]`. |
 | `clocks` | `[frozen, realtime]` | Any of `frozen` (turn timer paused) and `realtime` (live clock). |
-| `variants` | `[described]` | Rule variants. Tetris has `described` only. |
+| `variants` | `[described]` | Rule variants. Tetris has `described`; booking has `standard`. |
 | `tetris.goal` | `survive` | `survive` (last as long as possible) or `sprint40` (clear 40 lines). |
 | `tetris.maxDurationMs` | `600000` | Longest a realtime match may run, from 10000 to 3600000 ms (10 seconds to 1 hour). Frozen matches use `frozenPieces` (survive) or `maxPieces` (sprint40). |
 | `tetris.maxPieces` | `1000` | Most pieces a board may place in a realtime match, from 1 to 10000. A frozen `sprint40` match uses it too, so it can reach 40 lines. |
 | `tetris.frozenPieces` | `100` | Pieces every board places in a frozen `survive` match, from 10 to 1000. The match runs until every board has placed them or topped out. A frozen `sprint40` ends at 40 lines or `maxPieces`, not `frozenPieces`. |
+| `booking.tasks` | `12` | Grab the Seat only: booking tasks per match, from 1 to 12. |
+| `booking.lives` | `3` | Grab the Seat only: lives a model has; each failed task costs one, from 1 to 5. |
+| `booking.maxSteps` | `30` | Grab the Seat only: steps a model may take on one task before it counts as given up, from 5 to 100. |
+| `booking.browser` | `true` | Grab the Seat only: drive the models through a real Chromium. `false` reads the site headless, much faster. |
 | `limits.stopWhenFinished` | `0.75` | Share of boards that must be finished before a realtime match stops. More than 0, at most 1. Frozen matches play to the end. See below. |
 | `limits.maxCostUsd` | none | Spend cap for the whole bench, in USD, greater than 0. Off unless set. Only live models count; mock models' simulated costs are not spend. |
-| `models` | required | 1 to 12 entries. Each is a model id (a string) or an inline model (an object). |
+| `models` | required | 1 to 16 entries. Each is a model id (a string) or an inline model (an object). |
+
+The `tetris` section belongs to a Tetris bench and `booking` to a booking
+bench: each is refused under the other environment, so a wrong `environment`
+value cannot quietly drop settings. For a booking bench, a plain `models` id is a
+Grab the Seat mock (`bk-oracle`, `bk-keyword`, and the `bk-*` stand-ins), or a
+configured model from `models.json`.
 
 **Model ids.** A plain id names a model that the page knows: a built-in from
 `models.json` (such as `live-jev`, `live-clef`, `bedrock-opus`), a model added
@@ -165,8 +175,11 @@ runs/bench/<name>/
 Each `<variant>-<clock>-seed<seed>.jsonl` is a run log in the same format the
 page saves. `bun run stats <files>` reads it, and the page replays it.
 
-`settings.json` holds the `stopWhenFinished` and the Tetris `environment.version` the folder was run with (see
-[Resuming and the cost limit](#resuming-and-the-cost-limit)); a folder from another version, including one made before the version was recorded, is refused.
+`settings.json` holds the `stopWhenFinished` and the environment's `id` and `version`
+the folder was run with (see [Resuming and the cost limit](#resuming-and-the-cost-limit));
+a booking folder also records its `tasks`, `lives`, `maxSteps` and `browser` and
+refuses to resume with any of them changed. A folder from another version,
+including one made before the version was recorded, is refused.
 
 `bench.json` is the manifest, written after the last match:
 
@@ -174,7 +187,7 @@ page saves. `bun run stats <files>` reads it, and the page replays it.
 |---|---|
 | `name`, `environment` | The bench's name, and the environment's `id` and `version`. |
 | `createdAt`, `gitCommit` | When the run wrote the manifest; the commit of the code that ran (`null` if git is not available). |
-| `config` | The bench as read, with defaults filled in: `seeds` as a list, the `tetris` and `limits` fields moved to the top level. Model entries are as written, with `${ENV}` placeholders kept. |
+| `config` | The bench as read, with defaults filled in: `seeds` as a list, the `tetris`/`booking` and `limits` fields moved to the top level. Model entries are as written, with `${ENV}` placeholders kept. |
 | `matches` | One entry per match, in order: `key`, `file`, `status` (`played`, `resumed` or `skipped`), `stoppedEarly`, `unfinished` (the ids still playing when the match stopped; empty when it ended on its own), `costUsd` (the live models' answer costs). |
 
 `stoppedEarly` is true when the stop rule ended the match while boards were
@@ -198,6 +211,14 @@ without `prices` costs $0.
   assumed to play every match to the end. The `maxCostUsd` cap is not applied to
   the estimate.
 
+**Grab the Seat.** A booking bench is estimated from its own timing. A realtime
+match is at most `tasks × (longest window + reveal)`; a frozen match at most
+`tasks × maxSteps × (slowest latency + click time)`. Cost is moves × cost per
+move, where moves = `tasks × maxSteps` per match. A booking bench with
+`booking.browser: true` is wall-paced even for mock-only line-ups, since a real
+Chromium sets the pace. The live check sends one booking turn (the first task's
+sign-in page) rather than a Tetris move.
+
 `matches` is `variants × clocks × seeds`, and the frozen and realtime matches
 are counted apart in the time and the cost. The estimate is rounded up, so the
 printed figure never undershoots.
@@ -216,13 +237,22 @@ bun bench chart runs/bench/<name>
 ```
 
 It writes four files (each chart in light and dark), then prints one line per
-model and a `<picture>` snippet for each chart, ready for the README.
+model and a `<picture>` snippet for each chart, ready for the README. A Grab the
+Seat folder also gets the booking table after those lines (see below).
+
+`chart` reads the environment from the folder's `bench.json`/`settings.json`
+when it names one, and otherwise from the first log's events (a booking log
+carries `task_started`). A folder whose logs come from two environments (a
+Tetris and a booking folder passed together, or a booking folder with a stray
+Tetris log) is refused with `Logs from two environments: <a> and <b>`; it is never
+charted into one mixed picture.
 
 | Flag | Meaning |
 |---|---|
 | `<folder>` | Required. The output folder, with its `.jsonl` logs. |
 | `--out prefix` | Where the files go. By default they go next to the logs: `<folder>/results-choices-light.svg`, `results-choices-dark.svg`, `results-decisions-light.svg` and `results-decisions-dark.svg`. A value that ends in `/`, or names an existing folder, is a folder: the files go in it with those names. To redraw the README's charts, pass `--out docs/media/results`. Paths are relative to the repository root, where `bun bench` always runs. |
 | `--allow-mock` | Draw a bench that has a mock model (see below). Without it, `chart` refuses. |
+| `--replace <folder>` | Grab the Seat only: take the rows of models that also played in `<folder>` from it, in place. For a disclosed re-run of one model on the same seeds and settings, so the main logs stay as they were. |
 
 **The two charts.** Baseline models (`heuristic`, `random`) are yardsticks, not
 entrants, so both charts leave them out.
@@ -237,9 +267,9 @@ kind never rests on colour alone. Display names come from `models.json` by model
 id, so a chart of old logs shows today's names.
 
 **Footer.** One line: the environment, the number of Live and Paused runs (with
-the time limit or the pieces per run), any unfinished runs left out, and "no
-error bars yet". If no model has a graded answer, the `choices` chart says so
-instead of drawing marks.
+the time limit or the pieces per run; for Grab the Seat, the tasks per run),
+any unfinished runs left out, and "no error bars yet". If no model has a graded
+answer, the `choices` chart says so instead of drawing marks.
 
 **Unfinished logs.** A match log whose run never finished (its last line is not
 `run_finished`, for example because the run was stopped) is left out, not
@@ -261,14 +291,25 @@ bun bench demo
 bun bench chart runs/bench/demo --allow-mock
 ```
 
+**Grab the Seat.** A booking folder draws the same two charts from booking
+numbers: the good-move rate is the share of answers that were the oracle's best
+step (Paused runs when there are any, else Live), the typical answer time is the
+median over every answer, and the `decisions` bar counts each model's steps per
+Live run, split into best steps (on time and correct), other on-time steps and
+too late. The footer reads `Grab the Seat · <n> Live runs, <tasks> tasks each ·
+no error bars yet`. After the chart lines, `chart` prints a booking table: Model,
+Type, Booked (of N), Bad bookings, Points, On time, Correct, Good-move rate,
+Time allowed (median), Typical answer time and Cost. Locked-in numbers are mean
+per run (or a median, where named), the same way the charts average.
+
 **The picture snippets.** After the files are written, `chart` prints one
 `<picture>` element per chart. The dark image is the source for dark mode, and
 the light image is the fallback:
 
 ```html
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/media/results-choices-dark.svg">
-  <img alt="Good-move rate against typical answer time, one mark per model" src="docs/media/results-choices-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="media/results-choices-dark.svg">
+  <img alt="Good-move rate against typical answer time, one mark per model" src="media/results-choices-light.svg">
 </picture>
 ```
 

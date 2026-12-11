@@ -1,0 +1,96 @@
+{
+  "name": "tetris-2026-12",
+  "environment": {
+    "id": "tetris",
+    "version": "3"
+  },
+  "createdAt": "2026-12-07T18:43:23.177Z",
+  "gitCommit": "3015bbe453f003634632c19d1ad6ca73983f1f72",
+  "config": {
+    "name": "tetris-2026-12",
+    "environment": "tetris",
+    "seeds": [
+      1,
+      2,
+      3
+    ],
+    "clocks": [
+      "frozen",
+      "realtime"
+    ],
+    "variants": [
+      "described"
+    ],
+    "goal": "survive",
+    "maxDurationMs": 120000,
+    "maxPieces": 1000,
+    "frozenPieces": 40,
+    "stopWhenFinished": 0.75,
+    "models": [
+      "live-jev",
+      "live-clef",
+      "live-laya",
+      "live-strands",
+      "live-strands-e2b",
+      "live-strands-e4b",
+      "bedrock-gpt",
+      "bedrock-opus",
+      "bedrock-haiku"
+    ],
+    "maxCostUsd": 15
+  },
+  "matches": [
+    {
+      "key": "described-frozen-seed1",
+      "file": "benchmarks/2026-12-07/tetris/described-frozen-seed1.jsonl",
+      "stoppedEarly": false,
+      "unfinished": [],
+      "costUsd": 0.9558220400000002,
+      "status": "played"
+    },
+    {
+      "key": "described-frozen-seed2",
+      "file": "benchmarks/2026-12-07/tetris/described-frozen-seed2.jsonl",
+      "stoppedEarly": false,
+      "unfinished": [],
+      "costUsd": 1.027229082,
+      "status": "played"
+    },
+    {
+      "key": "described-frozen-seed3",
+      "file": "benchmarks/2026-12-07/tetris/described-frozen-seed3.jsonl",
+      "stoppedEarly": false,
+      "unfinished": [],
+      "costUsd": 1.0016208,
+      "status": "played"
+    },
+    {
+      "key": "described-realtime-seed1",
+      "file": "benchmarks/2026-12-07/tetris/described-realtime-seed1.jsonl",
+      "stoppedEarly": true,
+      "unfinished": [
+        "bedrock-haiku"
+      ],
+      "costUsd": 0.371660668,
+      "status": "played"
+    },
+    {
+      "key": "described-realtime-seed2",
+      "file": "benchmarks/2026-12-07/tetris/described-realtime-seed2.jsonl",
+      "stoppedEarly": true,
+      "unfinished": [
+        "live-strands-e4b"
+      ],
+      "costUsd": 0.4119173199999998,
+      "status": "played"
+    },
+    {
+      "key": "described-realtime-seed3",
+      "file": "benchmarks/2026-12-07/tetris/described-realtime-seed3.jsonl",
+      "stoppedEarly": false,
+      "unfinished": [],
+      "costUsd": 0.42659783999999995,
+      "status": "played"
+    }
+  ]
+}

@@ -62,6 +62,8 @@ export interface BenchSummary {
   frozenPieces: number | null;
   /** maxDurationMs / 1000 of a realtime match, null if none. */
   realtimeSeconds: number | null;
+  /** Tasks per Grab the Seat run; null for a Tetris bench (or a booking folder with no logs). */
+  tasksPerRun: number | null;
   /** The longest and shortest time any model was allowed for a decision in realtime matches; null without them. */
   deadlines: { maxMs: number; minMs: number } | null;
   /** Distinct seeds played on each clock: the games per model. */
@@ -92,6 +94,8 @@ const USED = new Set<ArenaEvent["t"]>(["run_started", "spawn", "decision", "lock
 export interface SummarizeOptions {
   /** Display names by sourceId; a model without one keeps the name its log gave it. */
   labels?: ReadonlyMap<string, string>;
+  /** Model kinds by sourceId ("system-one" or "llm"), for logs that don't record them (booking). */
+  kinds?: ReadonlyMap<string, string>;
 }
 
 export async function summarizeBench(dir: string, options: SummarizeOptions = {}): Promise<BenchSummary> {
@@ -133,6 +137,7 @@ export async function summarizeBench(dir: string, options: SummarizeOptions = {}
     seeds: new Set(matches.map((m) => m.config.seed)).size,
     frozenPieces: frozen ? frozen.config.maxPieces : null,
     realtimeSeconds: realtime ? realtime.config.maxDurationMs / 1000 : null,
+    tasksPerRun: null,
     deadlines: deadlineRange(matches.filter((m) => m.mode === "realtime")),
     games: { frozen: seedsOn(matches, "frozen"), realtime: seedsOn(matches, "realtime") },
     totalCostUsd: matches.reduce((sum, m) => sum + costOf(m.events, (agentId) => !MOCK_IDS.has(agentId ?? "")), 0),
