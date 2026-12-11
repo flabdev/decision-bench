@@ -1,0 +1,13 @@
+{
+  "stopWhenFinished": 0.75,
+  "environment": {
+    "id": "booking",
+    "version": "1"
+  },
+  "booking": {
+    "tasks": 12,
+    "lives": 3,
+    "maxSteps": 30,
+    "browser": true
+  }
+}

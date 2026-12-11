@@ -252,6 +252,7 @@ charted into one mixed picture.
 | `<folder>` | Required. The output folder, with its `.jsonl` logs. |
 | `--out prefix` | Where the files go. By default they go next to the logs: `<folder>/results-choices-light.svg`, `results-choices-dark.svg`, `results-decisions-light.svg` and `results-decisions-dark.svg`. A value that ends in `/`, or names an existing folder, is a folder: the files go in it with those names. To redraw the README's charts, pass `--out docs/media/results`. Paths are relative to the repository root, where `bun bench` always runs. |
 | `--allow-mock` | Draw a bench that has a mock model (see below). Without it, `chart` refuses. |
+| `--replace <folder>` | Grab the Seat only: take the rows of models that also played in `<folder>` from it, in place. For a disclosed re-run of one model on the same seeds and settings, so the main logs stay as they were. |
 
 **The two charts.** Baseline models (`heuristic`, `random`) are yardsticks, not
 entrants, so both charts leave them out.
@@ -307,8 +308,8 @@ the light image is the fallback:
 
 ```html
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/media/results-choices-dark.svg">
-  <img alt="Good-move rate against typical answer time, one mark per model" src="docs/media/results-choices-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="media/results-choices-dark.svg">
+  <img alt="Good-move rate against typical answer time, one mark per model" src="media/results-choices-light.svg">
 </picture>
 ```
 

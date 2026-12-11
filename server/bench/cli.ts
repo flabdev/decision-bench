@@ -34,7 +34,8 @@ const USAGE = `Usage:
   bun bench doctor [file]                      check every model, its key and the estimate
   bun bench run [file] [--yes] [--out dir]     play the bench (asks first when it uses live models)
   bun bench demo [--out dir]                   play the demo bench with mock models, no keys needed
-  bun bench chart <folder> [--out prefix] [--allow-mock]   write the two results charts (light and dark SVG) next to the logs
+  bun bench chart <folder> [--out prefix] [--allow-mock] [--replace folder]   write the two results charts (light and dark SVG) next to the logs;
+                                               --replace takes the rows of models that played in that folder from it (a re-run)
 The file defaults to bench.yaml. The output folder defaults to runs/bench/<name>.`;
 
 /** The built-in bench: every mock profile, both clocks, one seed. */
@@ -86,6 +87,8 @@ interface Args {
   positional: string[];
   flags: Set<string>;
   out?: string;
+  /** chart only: a folder whose models replace the same models' rows (a disclosed re-run). */
+  replace?: string;
   error?: string;
 }
 
@@ -99,6 +102,10 @@ function parseArgs(rest: string[], command: string): Args {
       const dir = rest[++i];
       if (dir === undefined) return { ...args, error: "--out needs a folder" };
       args.out = dir;
+    } else if (arg === "--replace" && command === "chart") {
+      const dir = rest[++i];
+      if (dir === undefined) return { ...args, error: "--replace needs a folder" };
+      args.replace = dir;
     } else if (arg.startsWith("--")) {
       return { ...args, error: `unknown option ${arg}` };
     } else {
@@ -180,8 +187,11 @@ async function chart(args: Args, io: Io): Promise<number> {
     // A booking folder gets the booking summary and the extra table; a Tetris folder (or one whose logs are ambiguous) keeps the old path.
     if ((await environmentIn(folder)) === "booking") {
       booking = await bookingBench(folder, { labels: await modelLabels(), kinds: await modelKinds() });
+      if (args.replace !== undefined)
+        booking = replaceModels(booking, await bookingBench(args.replace, { labels: await modelLabels(), kinds: await modelKinds() }));
       summary = booking.summary;
     } else {
+      if (args.replace !== undefined) throw new Error("--replace works on Grab the Seat folders only.");
       summary = await summarizeBench(folder, { labels: await modelLabels() });
     }
   } catch (err) {
@@ -210,6 +220,21 @@ async function chart(args: Args, io: Io): Promise<number> {
   if (booking) io.out(`\n${formatBookingTable(summary, booking.results)}`);
   for (const part of CHART_PARTS) io.out(pictureSnippet(relative(process.cwd(), prefix), part));
   return 0;
+}
+
+/**
+ * The bench with each model that also played in `rerun` taken from the re-run instead, in the same place.
+ * For a disclosed re-run of one model on the same seeds and settings; the main folder's logs stay as they were.
+ */
+export function replaceModels(main: BookingBench, rerun: BookingBench): BookingBench {
+  const models = new Map(rerun.summary.models.map((m) => [m.id, m]));
+  const results = new Map(rerun.results.map((r) => [r.id, r]));
+  const missing = main.summary.models.filter((m) => models.has(m.id) && !results.has(m.id));
+  if (missing.length > 0) throw new Error(`The re-run has no booking results for ${missing.map((m) => m.id).join(", ")}.`);
+  return {
+    summary: { ...main.summary, models: main.summary.models.map((m) => models.get(m.id) ?? m) },
+    results: main.results.map((r) => results.get(r.id) ?? r),
+  };
 }
 
 /**

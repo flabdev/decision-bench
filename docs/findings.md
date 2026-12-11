@@ -1,16 +1,21 @@
 # Findings: why each model scores the way it does
 
 What we measured between 9 and 17 October 2026, what we tried, and what we
-concluded. The headline results are in the [README](../README.md#results); this
-page explains them.
+concluded about the October line-up (Jev, Cloudflare Clef, GPT-6.1 Sol, Claude Opus 5.5,
+Laya 0.4.8 and Strands Decider 2B v1).
+
+> **Dated analysis.** This page describes the October runs only. In the December 2026 runs,
+> Strands Decider E4B v2 had a higher share of correct decisions on time than Jev, so
+> statements below such as "the only model that is both fast and accurate" no longer hold.
+> Current numbers are on the [results page](results.md#december-2026-nine-models-two-environments).
 
 ## In short
 
-- **Jev is the only model that is both fast and accurate.** It answers in about 0.3 s, is never late, and places the most pieces.
+- **In October, Jev was the only model that was both fast and accurate.** It answers in about 0.3 s, is never late, and places the most pieces.
 - **Cloudflare Clef chooses well, but is about 150 ms slower than Jev**, which costs it correct decisions in Live runs.
 - **The language models choose best, but answer in 2–5 s**, so many pieces land before they answer. When the game waits for them, they lead.
-- **Strands Decider is a capable small model on text, but too unsure to play Tetris.**
-- **Laya can't tell options apart by the numbers in them**, so it falls back on picking options near the top of the list.
+- **Strands Decider 2B v1 did well on text questions, but its Tetris answers were low-confidence and mostly wrong.**
+- **Laya 0.4.8 mostly picked options near the top of the list** in our tests, which suggests it doesn't tell options apart by the numbers in them.
 - **Nothing in our setup holds Laya or Strands Decider back.** Both get the same request as every other model, and we tried every setting their own documentation offers.
 
 ## Contents
@@ -45,7 +50,7 @@ has up to 34 places it can land.
 ## How we tested
 
 - **Live runs.** Four runs (runs 1–4), six boards, the same pieces. The numbers are in the [README](../README.md#results).
-- **JevBench.** An independent benchmark of 231 public text questions for decision models ([results](#jevbench-results)). It shows whether a weak Tetris score means a weak model, or only a poor fit for Tetris.
+- **JevBench.** A public benchmark of 231 text questions for decision models, designed around Jev's API ([results](#jevbench-results)). It shows whether a weak Tetris score means a weak model, or only a poor fit for Tetris.
 - **Shuffle test** (`scripts/position-bias.ts`). Twelve boards, each asked six times with the options in a different order, with the game paused. A model that reads the options picks the same spot every time; one that leans on position follows the order.
 - **Two-option test.** One clearly good option against one clearly bad one, in both orders, worded with numbers and in plain words.
 - **Wording variants.** The same boards with the key facts first, as bare numbers, or with an explicit priority order in the instructions.
@@ -189,7 +194,7 @@ What we learned deploying Laya and Strands Decider is in [self-hosting](self-hos
 
 - Four runs is a small sample. Read the Tetris results as a ranking, not exact numbers. JevBench is one pass per model.
 - Answer times include the network from India to the US (about 0.2–0.3 s).
-- JevBench is independent and MIT-licensed, but it is designed around Jev's API, so Jev-class models are its natural audience.
+- JevBench is MIT-licensed and designed around Jev's API, so Jev-class models are its natural audience.
 - Next: one fresh round with every model in both modes, more runs for error bars, and a fine-tuned Laya measured as a separate model.
 
 ## Sources

@@ -27,20 +27,20 @@
 <rect x="188.0" y="262" width="143.0" height="24" fill="#3fb36d"><title>Strands Decider E4B…: 46.7 on time, correct per run (54%)</title></rect>
 <rect x="333.0" y="262" width="125.4" height="24" fill="#2a5a40"><title>Strands Decider E4B…: 40.3 on time, other move per run (46%)</title></rect>
 <text x="466.4" y="279" font-size="14" fill="#c3c2b7">100% on time · 54% correct · 87 decisions</text>
-<text x="170" y="321" font-size="15" text-anchor="end" fill="#f0efec">Claude Haiku 5.5</text>
-<rect x="188.0" y="304" width="133.7" height="24" fill="#3fb36d"><title>Claude Haiku 5.5: 43.7 on time, correct per run (45%)</title></rect>
-<rect x="323.7" y="304" width="151.3" height="24" fill="#2a5a40"><title>Claude Haiku 5.5: 49.3 on time, other move per run (51%)</title></rect>
-<rect x="477.1" y="304" width="13.5" height="24" fill="#f06a64"><title>Claude Haiku 5.5: 4.3 too late per run (4%)</title></rect>
-<text x="498.5" y="321" font-size="14" fill="#c3c2b7">96% on time · 45% correct · 97 decisions</text>
-<text x="170" y="363" font-size="15" text-anchor="end" fill="#f0efec">Strands Decider E2B…</text>
-<rect x="188.0" y="346" width="32.2" height="24" fill="#3fb36d"><title>Strands Decider E2B…: 11 on time, correct per run (38%)</title></rect>
-<rect x="222.2" y="346" width="55.9" height="24" fill="#2a5a40"><title>Strands Decider E2B…: 18 on time, other move per run (62%)</title></rect>
-<text x="286.1" y="363" font-size="14" fill="#c3c2b7">100% on time · 38% correct · 29 decisions</text>
-<text x="170" y="405" font-size="15" text-anchor="end" fill="#f0efec">Claude Opus 5.5</text>
-<rect x="188.0" y="388" width="21.8" height="24" fill="#3fb36d"><title>Claude Opus 5.5: 7.7 on time, correct per run (61%)</title></rect>
-<rect x="211.8" y="388" width="2.1" height="24" fill="#2a5a40"><title>Claude Opus 5.5: 0.7 on time, other move per run (5%)</title></rect>
-<rect x="213.9" y="388" width="13.5" height="24" fill="#f06a64"><title>Claude Opus 5.5: 4.3 too late per run (34%)</title></rect>
-<text x="235.4" y="405" font-size="14" fill="#c3c2b7">66% on time · 61% correct · 13 decisions</text>
+<text x="170" y="321" font-size="15" text-anchor="end" fill="#f0efec">Claude Opus 5.5</text>
+<rect x="188.0" y="304" width="138.9" height="24" fill="#3fb36d"><title>Claude Opus 5.5: 45.3 on time, correct per run (75%)</title></rect>
+<rect x="328.9" y="304" width="33.2" height="24" fill="#2a5a40"><title>Claude Opus 5.5: 11.3 on time, other move per run (19%)</title></rect>
+<rect x="364.1" y="304" width="11.4" height="24" fill="#f06a64"><title>Claude Opus 5.5: 3.7 too late per run (6%)</title></rect>
+<text x="383.5" y="321" font-size="14" fill="#c3c2b7">94% on time · 75% correct · 60 decisions</text>
+<text x="170" y="363" font-size="15" text-anchor="end" fill="#f0efec">Claude Haiku 5.5</text>
+<rect x="188.0" y="346" width="133.7" height="24" fill="#3fb36d"><title>Claude Haiku 5.5: 43.7 on time, correct per run (45%)</title></rect>
+<rect x="323.7" y="346" width="151.3" height="24" fill="#2a5a40"><title>Claude Haiku 5.5: 49.3 on time, other move per run (51%)</title></rect>
+<rect x="477.1" y="346" width="13.5" height="24" fill="#f06a64"><title>Claude Haiku 5.5: 4.3 too late per run (4%)</title></rect>
+<text x="498.5" y="363" font-size="14" fill="#c3c2b7">96% on time · 45% correct · 97 decisions</text>
+<text x="170" y="405" font-size="15" text-anchor="end" fill="#f0efec">Strands Decider E2B…</text>
+<rect x="188.0" y="388" width="32.2" height="24" fill="#3fb36d"><title>Strands Decider E2B…: 11 on time, correct per run (38%)</title></rect>
+<rect x="222.2" y="388" width="55.9" height="24" fill="#2a5a40"><title>Strands Decider E2B…: 18 on time, other move per run (62%)</title></rect>
+<text x="286.1" y="405" font-size="14" fill="#c3c2b7">100% on time · 38% correct · 29 decisions</text>
 <text x="170" y="447" font-size="15" text-anchor="end" fill="#f0efec">Laya 0.4.8</text>
 <rect x="188.0" y="430" width="4.2" height="24" fill="#3fb36d"><title>Laya 0.4.8: 2 on time, correct per run (2%)</title></rect>
 <rect x="194.2" y="430" width="273.5" height="24" fill="#2a5a40"><title>Laya 0.4.8: 88 on time, other move per run (98%)</title></rect>

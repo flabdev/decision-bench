@@ -12,15 +12,17 @@ Two `bun bench` runs of nine models: Jev, Cloudflare Clef, GPT-6.1 Sol, Claude O
 
 The heuristic (Tetris) and the Oracle and Keyword bot (Grab the Seat) played too, as scripted reference players. Their events were taken out of these logs, because they aren't models. Each board or tab plays on its own, so no other model's numbers change.
 
-During the second Paused booking run, Bedrock failed 88 of Claude Opus 5.5's 177 decisions there with "Bedrock is unable to process your request" (a `ServiceUnavailableException` on the `us.anthropic.claude-opus-5-5` inference profile). The logs don't record the profile: the Live booking runs and the Tetris runs were made after `models.json` switched to `global.anthropic.claude-opus-5-5`, which kept working.
+Bedrock errors hit Claude Opus 5.5 in `booking/`: "Bedrock is unable to process your request" on 88 of its 177 decisions in the second Paused run and 11 in the Live runs, plus 41 Paused answers that timed out. The Paused runs used the `us.anthropic.claude-opus-5-5` inference profile and the later runs `global.anthropic.claude-opus-5-5`; the logs don't record the profile. In `tetris/`, Opus had 8 Paused answers time out at the 30 s limit and one request aborted.
+
+**`booking-opus-rerun/`**: Claude Opus 5.5 alone on the same Grab the Seat seeds and settings (2 Paused, 3 Live), re-run on 2026-12-11 through the `global.` profile, with no Bedrock errors. The published booking table takes Opus's row from here (`--replace` below); `booking/` keeps the first attempt as it was. Each model plays its own tab with its own deadlines, so the tasks are the same; the machine ran one tab instead of nine. Cost $3.66.
 
 ```sh
 bun bench chart benchmarks/2026-12-07/tetris --out docs/media/results-2026-12-07-tetris
-bun bench chart benchmarks/2026-12-07/booking --out docs/media/results-2026-12-07-booking
+bun bench chart benchmarks/2026-12-07/booking --replace benchmarks/2026-12-07/booking-opus-rerun --out docs/media/results-2026-12-07-booking
 bun run stats benchmarks/2026-12-07/tetris/*.jsonl
 ```
 
-Total cost: $3.62 for Grab the Seat and $4.19 for Tetris in model API calls, plus about $8 for the GPU machine.
+All requests came from one machine in India, so latencies include about 0.2–0.3 s of network. Total cost: $3.62 for Grab the Seat, $4.20 for Tetris and $3.66 for the Opus re-run in model API calls, plus about $8 for the GPU machine.
 
 ## 2026-10-28
 

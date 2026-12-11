@@ -13,7 +13,7 @@ Every model plays the same **environments** under the same rules: **Deadline Tet
 
 ## Results
 
-Nine models on 2026-12-07: Jev, Cloudflare Clef, GPT-6.1 Sol, Claude Opus 5.5, Claude Haiku 5.5, the new Strands Decider v2 (E2B and E4B), and the October Laya and Strands Decider for comparison. Every model played the same seeds of both environments.
+Nine models on 2026-12-07: Jev (TypeSafe AI), Cloudflare Clef, GPT-6.1 Sol, Claude Opus 5.5, Claude Haiku 5.5, the new Strands Decider v2 (E2B and E4B), and the October Laya and Strands Decider for comparison. Every model played the same seeds of both environments, with the same prompts and deadlines.
 
 ### Deadline Tetris: quality vs speed
 
@@ -29,7 +29,7 @@ Nine models on 2026-12-07: Jev, Cloudflare Clef, GPT-6.1 Sol, Claude Opus 5.5, C
   <img alt="Decisions per live run: on time and correct, on time with another move, and too late" src="docs/media/results-2026-12-07-tetris-decisions-light.svg">
 </picture>
 
-**Strands Decider E4B v2 makes the most correct decisions on time.** It answers as fast as Jev and chooses nearly as well as the language models do when the game waits for them, and it won 2 of the 3 Live runs. The language models choose best when paused but answer too late when the pieces keep falling.
+**Strands Decider E4B v2 has the highest share of correct decisions on time (60%).** It answers about as fast as Jev, and when the game waits for every answer it chooses nearly as well as Claude Opus 5.5 (65% against 71%), though below GPT-6.1 Sol (78%). GPT-6.1 Sol and Claude Opus 5.5 choose best when paused, but in Live runs many of their answers arrive after the piece has landed.
 
 <details>
 <summary>Full numbers and what they mean</summary>
@@ -46,17 +46,18 @@ Nine models on 2026-12-07: Jev, Cloudflare Clef, GPT-6.1 Sol, Claude Opus 5.5, C
 | Strands Decider 2B v1 | decision model | 24% | 100% | 15% | 24.7 | 306 ms | self-hosted |
 | Laya 0.4.8 | decision model | 2% | 100% | 5% | 20.0 | 303 ms | self-hosted |
 
-- **Good-move rate:** how often the model picked the best spot, as scored by a standard Tetris evaluator,[^grading] when the game waited for every answer. Pooled over all graded answers, as `bun run stats` reports it; the chart averages per run, so it can differ by a point or two.
-- **On time:** the share of the model's Live decisions that arrived before the piece landed.
-- **Correct:** the share that were on time *and* the best spot.
+- **Good-move rate:** how often the model picked the best spot, as scored by the project's own Tetris evaluator,[^grading] when the game waited for every answer. Pooled over all graded answers, as `bun run stats` reports it; the chart averages per run, so it can differ by a point or two.
+- **On time:** of the pieces the model had to place in Live runs, the share it placed with an answer that arrived before the piece landed.
+- **Correct:** of the same pieces, the share placed on time *and* on the best spot.
 - **Pieces landed per Live run:** the longer a model keeps up, the more pieces it lands. A piece lands faster as the game speeds up, from 19.5 s at the start down to 0.5 s.
-- **Typical answer time:** the median time from showing the piece to getting the answer.
+- **Typical answer time:** the median time from showing the piece to getting the answer, over all answers.
+- **Cost:** what the provider charges for the tokens used; Jev and Cloudflare Clef bill input tokens only.
 
-3 Paused runs of 40 pieces and 3 Live runs of up to 2 minutes per model, averaged.
+3 Paused runs of 40 pieces and 3 Live runs of up to 2 minutes per model, averaged. A Live run also stops once three quarters of the boards have filled up, so pieces landed rewards staying in the game; Strands Decider E4B v2 was still playing at the end of two of the three Live runs, Claude Haiku 5.5 at the end of two. Details on the [results page](docs/results.md#deadline-tetris).
 
 </details>
 
-[^grading]: The evaluator only looks at the current piece, so a model that plans ahead can lose a point for a better move. Read it as a yardstick, not the truth. [How answers are judged](docs/how-it-works.md#how-each-answer-is-judged).
+[^grading]: The evaluator is a one-piece heuristic with Pierre Dellacherie's weights. It only looks at the current piece, so a model that plans ahead can lose a point for a better move. Read it as a yardstick, not the truth. [How answers are judged](docs/how-it-works.md#how-each-answer-is-judged).
 
 ### Grab the Seat: browser automation
 
@@ -68,25 +69,27 @@ Each model drives its own Chromium tab on a small cinema-booking site: sign in, 
 |---|---|---|---|---|---|---|
 | GPT-6.1 Sol | language model | 7.8 | 0 | 1042 | 1.6 s | $1.03 |
 | Cloudflare Clef | decision model | 7.2 | 0 | 949 | 335 ms | $0.23 |
+| Claude Opus 5.5* | language model | 6.4 | 0 | 856 | 3.3 s | $3.66 |
 | Strands Decider E4B v2 | decision model | 4.2 | 2.2 | 608 | 317 ms | self-hosted |
-| Claude Opus 5.5 | language model | 4.0 | 0 | 545 | 3.9 s | $2.25 |
 | Jev | decision model | 1.6 | 0.8 | 237 | 268 ms | $0.02 |
 | Claude Haiku 5.5 | language model | 1.2 | 1 | 179 | 1.4 s | $0.08 |
 | Strands Decider E2B v2 | decision model | 0 | 3 | 60 | 283 ms | self-hosted |
 | Laya 0.4.8 | decision model | 0 | 0 | 0 | 251 ms | self-hosted |
 | Strands Decider 2B v1 | decision model | 0 | 0 | 0 | 290 ms | self-hosted |
 
-**GPT-6.1 Sol books the most; Cloudflare Clef comes within 10% at a fifth of the answer time.** Opus lost about half of one Paused run to a Bedrock outage, so its score here is too low. 2 Paused and 3 Live runs per model.
+**GPT-6.1 Sol books the most; Cloudflare Clef comes within 10% at a fifth of the answer time,** and books the most in Live runs, where seats sell out while the model thinks. 2 Paused and 3 Live runs per model, averaged.
+
+\* Bedrock errors hit Claude Opus 5.5's first attempt (99 failed decisions), so its row comes from a re-run of Opus alone on the same seeds and settings; the first attempt booked 4.0 per run for 545 points. Both are published; details on the [results page](docs/results.md#grab-the-seat-browser-automation).
 
 Recompute everything from the raw logs in [benchmarks/](benchmarks/README.md):
 
 ```sh
 bun bench chart benchmarks/2026-12-07/tetris --out docs/media/results-2026-12-07-tetris
-bun bench chart benchmarks/2026-12-07/booking --out docs/media/results-2026-12-07-booking
+bun bench chart benchmarks/2026-12-07/booking --replace benchmarks/2026-12-07/booking-opus-rerun --out docs/media/results-2026-12-07-booking
 bun run stats benchmarks/2026-12-07/tetris/*.jsonl    # every number per run and per model
 ```
 
-The October results, JevBench and the details of each run are on the [results page](docs/results.md). Why each model scores the way it does is in [findings](docs/findings.md).
+The October results, JevBench and the details of each run are on the [results page](docs/results.md). An analysis of why each model scored as it did in October is in [findings](docs/findings.md); it predates the December models.
 
 ## How the environment works
 
